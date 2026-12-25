@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
-import { AdventureGeneratorForm } from './AdventureGeneratorForm';
 import type { Adventure, Scene } from '../../lib/adventure-types';
 import './adventure-editor.css';
 
@@ -32,7 +31,6 @@ export const AdventureEditor = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [showGenerator, setShowGenerator] = useState(false);
   const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
   const [sceneForm, setSceneForm] = useState({ title: '', scene_type: 'narracion', dm_text: '', player_text: '' });
 
@@ -104,7 +102,6 @@ export const AdventureEditor = () => {
     setSelectedAdventure(adv);
     setFormData({ title: adv.title, synopsis: adv.synopsis || '', suggested_level: adv.suggested_level || 1 });
     setEditingSceneId(null);
-    setShowGenerator(false);
     setError('');
     setNotice('');
     loadScenes(adv.id);
@@ -259,65 +256,6 @@ export const AdventureEditor = () => {
     }
   };
 
-  const handleSaveGeneratedAdventure = async (generatedScenes: Scene[], sceneOptions: any[]) => {
-    if (!selectedAdventure) return;
-
-    setLoading(true);
-    try {
-      const scenesToInsert = generatedScenes.map((scene, idx) => ({
-        adventure_id: selectedAdventure.id,
-        scene_order: idx + 1,
-        scene_type: scene.scene_type,
-        title: scene.title,
-        dm_text: scene.dm_text,
-        player_text: scene.player_text,
-        encounter: scene.encounter,
-      }));
-
-      const { data: insertedScenes, error: sceneError } = await supabase
-        .from('scenes')
-        .insert(scenesToInsert)
-        .select();
-
-      if (sceneError || !insertedScenes) {
-        throw sceneError ?? new Error('No se pudieron guardar las escenas.');
-      }
-
-      const tempToReal = new Map();
-      generatedScenes.forEach((scene, idx) => {
-        tempToReal.set(scene.id, insertedScenes[idx].id);
-      });
-
-      const optionsToInsert = sceneOptions.map((opt) => ({
-        scene_id: tempToReal.get(opt.scene_id),
-        option_order: opt.option_order,
-        player_label: opt.player_label,
-        dm_note: opt.dm_note,
-        leads_to_scene_id: opt.leads_to_scene_id ? tempToReal.get(opt.leads_to_scene_id) : null,
-        sets_flag: opt.sets_flag,
-        requires_flag: opt.requires_flag,
-      }));
-
-      if (optionsToInsert.length > 0) {
-        const { error: optError } = await supabase.from('scene_options').insert(optionsToInsert);
-        if (optError) {
-          setNotice('Se guardaron las escenas, pero algunas opciones no. Revisalas antes de jugar.');
-        }
-      }
-
-      await loadScenes(selectedAdventure.id);
-      setSceneCounts({ ...sceneCounts, [selectedAdventure.id]: insertedScenes.length });
-      setShowGenerator(false);
-      setError('');
-      if (!notice) setNotice(`Se agregaron ${insertedScenes.length} escenas generadas con IA.`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
-      setError(`No se pudieron guardar las escenas generadas. ${message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const editingScene = scenes.find((s) => s.id === editingSceneId) ?? null;
 
   return (
@@ -405,15 +343,9 @@ export const AdventureEditor = () => {
             <section className="ae-card" aria-labelledby="ae-scenes-title">
               <h2 id="ae-scenes-title">Escenas ({scenes.length})</h2>
 
-              {showGenerator ? (
-                <AdventureGeneratorForm
-                  onGenerated={handleSaveGeneratedAdventure}
-                  onCancel={() => setShowGenerator(false)}
-                />
-              ) : (
                 <>
                   {scenes.length === 0 ? (
-                    <p className="ae-empty">Todavía no hay escenas. Agregá una o generá algunas con IA.</p>
+                    <p className="ae-empty">Todavía no hay escenas. Agregá la primera.</p>
                   ) : (
                     <ol className="ae-scenes">
                       {scenes.map((scene, idx) => (
@@ -494,10 +426,9 @@ export const AdventureEditor = () => {
 
                   <div className="ae-row">
                     <button className="ae-btn ae-btn-primary" onClick={handleAddScene}>Agregar escena</button>
-                    <button className="ae-btn ae-btn-ghost" onClick={() => setShowGenerator(true)}>Generar escenas con IA</button>
+                    <button className="ae-btn ae-btn-ghost" onClick={() => navigate('/crear')}>Crear una aventura con IA</button>
                   </div>
                 </>
-              )}
             </section>
           </>
         )}

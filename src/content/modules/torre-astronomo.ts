@@ -41,7 +41,7 @@ export const torreAstronomo: AdventureModule = {
       ambient: 'forest',
       image: `${IMG}/estrella.jpg`,
       readAloud:
-        'La puerta principal es de roble con remaches de bronce y está entreabierta. Encima, grabado en la piedra: "QUIEN MIRA ARRIBA NO TROPIEZA". A doce metros de altura, una ventana del observatorio ha perdido sus cristales; la hiedra quemada sube hasta ella. De un tubo de latón junto a la puerta sale una voz ronca: "¿Visitas? No... no las esperaba. Ella no me ha dicho que vendríais. Subid. Subid y mirad."',
+        'La puerta principal es de roble con remaches de bronce y está entreabierta. Encima, grabado en la piedra: "QUIEN MIRA ARRIBA NO TROPIEZA". A doce metros de altura, una ventana del observatorio ha perdido sus cristales; la hiedra quemada sube hasta ella. De un tubo de latón junto a la puerta sale una voz ronca: "¿Visitas? No... no las esperaba. Ella no me ha dicho que vendrían. Suban. Suban y miren."',
       dmText:
         'Velkan habla por los tubos parlantes. No es hostil, pero tampoco desactiva a los guardianes (no puede: obedecen a la Lágrima).\n\nPuerta principal: vestíbulo con armaduras animadas. Ventana: Atletismo CD 13 para trepar por la hiedra (un fallo por 5 o más es una caída de 1d6 por cada 3 m subidos, máx. 4d6); entra directamente al observatorio, saltándose dos combates.',
       npcs: [
@@ -60,7 +60,7 @@ export const torreAstronomo: AdventureModule = {
       ambient: 'dungeon',
       image: `${IMG}/vestibulo.jpg`,
       readAloud:
-        'El vestíbulo es redondo, con un suelo de mosaico que dibuja el cielo nocturno. Dos armaduras completas montan guardia a ambos lados de la escalera. Cuando el primero de vosotros pisa la estrella central del mosaico, las viseras se iluminan de azul por dentro y las armaduras dan un paso al frente con un chirrido de metal.',
+        'El vestíbulo es redondo, con un suelo de mosaico que dibuja el cielo nocturno. Dos armaduras completas montan guardia a ambos lados de la escalera. Cuando el primero de ustedes pisa la estrella central del mosaico, las viseras se iluminan de azul por dentro y las armaduras dan un paso al frente con un chirrido de metal.',
       dmText:
         'Dos armaduras animadas. Se activan al pisar el mosaico central. No suben escaleras más allá del primer rellano: si el grupo huye escaleras arriba, el combate termina (cuenta como victoria, pero el vestíbulo queda bloqueado para salir).',
       encounter: { monster: 'Armadura animada', count: 2, note: 'No pasan del primer rellano. CA 18: recomienda maniobras y ataques mágicos.' },
@@ -89,7 +89,7 @@ export const torreAstronomo: AdventureModule = {
       },
       options: [
         { label: 'Victoria: las armaduras se desploman', to: 'biblioteca' },
-        { label: 'Derrota: el metal os aplasta', to: 'polvo' },
+        { label: 'Derrota: el metal los aplasta', to: 'polvo' },
       ],
     },
     {
@@ -104,7 +104,7 @@ export const torreAstronomo: AdventureModule = {
       dmText:
         'ACERTIJO: el mapa celeste (handout) muestra siete estrellas con nombre. Hay que pulsar las clavijas en el orden en que salen por el horizonte en la noche de la caída: el texto del margen lo dice ("la que nace primero es la que más tarde muere").\n\nSolución: de más pequeña a más grande según el número entre paréntesis del handout → Ojo, Hilo, Rueca, Corona, Arpa, Lanza, Lágrima.\n\nSi resuelven el acertijo, la puerta se abre y además descubren cómo "desafinar" la Lágrima (desventaja para la gárgola). Si fuerzan la puerta (Fuerza CD 15), salta una descarga: 2d6 de relámpago al que empuja.',
       checks: [
-        { skill: 'Arcanos', dc: 14, success: 'El orden es por magnitud: las clavijas brillan más cuanto más tarde deben pulsarse.', failure: 'Las estrellas os resultan desconocidas.' },
+        { skill: 'Arcanos', dc: 14, success: 'El orden es por magnitud: las clavijas brillan más cuanto más tarde deben pulsarse.', failure: 'Las estrellas les resultan desconocidas.' },
         { skill: 'Investigación', dc: 12, success: 'Un libro abierto en el suelo tiene subrayada la frase "la que nace primero es la que más tarde muere".', failure: 'Demasiados libros, ninguna pista clara.' },
       ],
       handouts: [
@@ -129,7 +129,7 @@ export const torreAstronomo: AdventureModule = {
       ambient: 'dungeon',
       image: `${IMG}/observatorio.jpg`,
       readAloud:
-        'La tercera planta fue un taller: mesas de trabajo, astrolabios a medio montar, lentes rotas por el suelo. Cuatro esqueletos con túnicas de aprendiz, chamuscadas, siguen inclinados sobre las mesas como si trabajaran. Cuando entráis, se enderezan a la vez. Sus cuencas se encienden de azul. Uno de ellos todavía sujeta una pluma.',
+        'La tercera planta fue un taller: mesas de trabajo, astrolabios a medio montar, lentes rotas por el suelo. Cuatro esqueletos con túnicas de aprendiz, chamuscadas, siguen inclinados sobre las mesas como si trabajaran. Cuando entran, se enderezan a la vez. Sus cuencas se encienden de azul. Uno de ellos todavía sujeta una pluma.',
       dmText:
         'Cuatro esqueletos (los aprendices de Velkan, muertos en el impacto). Dos usan arcos cortos desde el fondo. Vulnerables al daño contundente.\n\nSi un personaje pronuncia el nombre de uno de ellos (los nombres están en el diario del observatorio, si lo leyeron), ese esqueleto se detiene un turno.',
       encounter: { monster: 'Esqueleto', count: 4, note: 'Dos con arco al fondo. Vulnerables a contundente.' },
@@ -159,7 +159,7 @@ export const torreAstronomo: AdventureModule = {
       },
       options: [
         { label: 'Victoria: los huesos se apagan', to: 'camara' },
-        { label: 'Derrota: caéis bajo las flechas', to: 'polvo' },
+        { label: 'Derrota: caen bajo las flechas', to: 'polvo' },
       ],
     },
     {
@@ -170,11 +170,11 @@ export const torreAstronomo: AdventureModule = {
       ambient: 'dungeon',
       image: `${IMG}/observatorio.jpg`,
       readAloud:
-        'Entráis por la ventana a una sala abierta al cielo: el techo cónico ha desaparecido y solo quedan vigas retorcidas. El gran telescopio de latón está partido en dos. El suelo está cubierto de cristales y de páginas sueltas que el viento mueve en círculos. Una escalera de caracol baja hacia una luz azul que late.',
+        'Entran por la ventana a una sala abierta al cielo: el techo cónico ha desaparecido y solo quedan vigas retorcidas. El gran telescopio de latón está partido en dos. El suelo está cubierto de cristales y de páginas sueltas que el viento mueve en círculos. Una escalera de caracol baja hacia una luz azul que late.',
       dmText:
         'Entre las páginas está el diario de Velkan (handout). Leerlo revela que Velkan sabe, en el fondo, que la Lágrima le está consumiendo, y da los nombres de sus aprendices.\n\nSi el grupo llega aquí por la ventana, se salta el vestíbulo y el taller.',
       checks: [
-        { skill: 'Investigación', dc: 11, success: 'Reunís las páginas del diario en orden.', failure: 'Solo rescatáis fragmentos sueltos (lee al grupo únicamente la última línea del handout).' },
+        { skill: 'Investigación', dc: 11, success: 'Reúnen las páginas del diario en orden.', failure: 'Solo rescatan fragmentos sueltos (lee al grupo únicamente la última línea del handout).' },
         { skill: 'Arcanos', dc: 13, success: 'La luz de abajo pulsa al ritmo de un hechizo de animación: los guardianes dependen de ella.', failure: 'Luz mágica, potente, desconocida.' },
       ],
       handouts: [
@@ -182,7 +182,7 @@ export const torreAstronomo: AdventureModule = {
           id: 'diario-velkan',
           title: 'Diario de Velkan Oriel',
           kind: 'note',
-          text: 'Noche 1. Cayó. Exactamente donde dije. Mis aprendices, Ione, Barro, Tess y el pequeño Mael, estaban en el taller. No los avisé a tiempo.\n\nNoche 3. La miré sin protección. Ahora la luz me quema por dentro de los párpados. Dentro de la luz hay mañanas.\n\nNoche 9. Me he quitado los ojos. Ya no los necesito. Ella me enseña.\n\nNoche 20. Los chicos vuelven a trabajar en el taller. Ella dice que es un regalo. Yo sé que no lo es.\n\nSi alguien encuentra esto: no la toquéis. Romped la Lágrima. Y perdonadme por no ser capaz de hacerlo yo.',
+          text: 'Noche 1. Cayó. Exactamente donde dije. Mis aprendices, Ione, Barro, Tess y el pequeño Mael, estaban en el taller. No los avisé a tiempo.\n\nNoche 3. La miré sin protección. Ahora la luz me quema por dentro de los párpados. Dentro de la luz hay mañanas.\n\nNoche 9. Me he quitado los ojos. Ya no los necesito. Ella me enseña.\n\nNoche 20. Los chicos vuelven a trabajar en el taller. Ella dice que es un regalo. Yo sé que no lo es.\n\nSi alguien encuentra esto: no la toquen. Rompan la Lágrima. Y perdónenme por no ser capaz de hacerlo yo.',
           signature: 'Velkan',
         },
       ],
@@ -198,7 +198,7 @@ export const torreAstronomo: AdventureModule = {
       ambient: 'dungeon',
       image: `${IMG}/camara.jpg`,
       readAloud:
-        'En el corazón de la torre hay un cráter. En su centro flota, a un palmo del suelo, una piedra del tamaño de una cabeza, lisa y negra, con vetas de luz azul que laten. Junto a ella, sentado en el borde del cráter, un anciano con una venda manchada sobre los ojos sonríe hacia vosotros sin veros. "Ella dice que vais a romperla. Yo le he dicho que no os dejaré." Detrás de él, una gárgola de piedra que no estaba ahí hace un momento despliega las alas.',
+        'En el corazón de la torre hay un cráter. En su centro flota, a un palmo del suelo, una piedra del tamaño de una cabeza, lisa y negra, con vetas de luz azul que laten. Junto a ella, sentado en el borde del cráter, un anciano con una venda manchada sobre los ojos sonríe hacia ustedes sin verlos. "Ella dice que van a romperla. Yo le he dicho que no los dejaré." Detrás de él, una gárgola de piedra que no estaba ahí hace un momento despliega las alas.',
       dmText:
         'Velkan no lucha; solo habla. La gárgola es el guardián de la Lágrima. Opciones:\n• Romper la Lágrima: la gárgola ataca.\n• Convencer a Velkan (requiere haber leído su diario): Persuasión CD 12 citando sus propias palabras. Velkan ordena a la Lágrima que se apague y la gárgola se convierte en estatua.\n• Robar la Lágrima: tocarla exige salvación de SAB CD 13 o quedar fascinado (ver escena de la codicia).\n• Con el acertijo resuelto: el grupo sabe "desafinarla" pulsando las siete notas en orden inverso; la gárgola lucha con desventaja.',
       options: [
@@ -254,7 +254,7 @@ export const torreAstronomo: AdventureModule = {
       ambient: 'dungeon',
       image: `${IMG}/camara.jpg`,
       readAloud:
-        'En cuanto la mano se cierra sobre la piedra, el mundo se llena de mañanas: os veis ricos, coronados, viejos, muertos, todo a la vez. La torre entera tiembla. Velkan se pone en pie, aterrado. "¡No es vuestra! ¡No es de nadie!" La gárgola ya está en el aire.',
+        'En cuanto la mano se cierra sobre la piedra, el mundo se llena de mañanas: se ven ricos, coronados, viejos, muertos, todo a la vez. La torre entera tiembla. Velkan se pone en pie, aterrado. "¡No es su! ¡No es de nadie!" La gárgola ya está en el aire.',
       dmText:
         'El personaje que tocó la Lágrima: salvación de SAB CD 13 o fascinado (no puede atacar a la gárgola durante 1 ronda y se niega a soltar la piedra). La gárgola ataca: lleva al combate.',
       options: [{ label: 'Defenderse del guardián', to: 'guardian', setsFlag: 'lagrima_tocada' }],
@@ -268,7 +268,7 @@ export const torreAstronomo: AdventureModule = {
       image: `${IMG}/estrella.jpg`,
       ending: 'victory',
       readAloud:
-        'Velkan escucha sus propias palabras en vuestra boca y se le doblan las rodillas. "Ione, Barro, Tess, Mael", murmura. Pone las dos manos sobre la Lágrima. "Ya basta. Ya he visto bastante." La luz azul se encoge, se encoge, y se apaga como una vela. La gárgola se queda quieta a medio salto, otra vez de piedra. En el silencio, el viejo llora sin ojos. Por la brecha del techo se ve, por primera vez en un mes, un cielo normal lleno de estrellas.',
+        'Velkan escucha sus propias palabras en su boca y se le doblan las rodillas. "Ione, Barro, Tess, Mael", murmura. Pone las dos manos sobre la Lágrima. "Ya basta. Ya he visto bastante." La luz azul se encoge, se encoge, y se apaga como una vela. La gárgola se queda quieta a medio salto, otra vez de piedra. En el silencio, el viejo llora sin ojos. Por la brecha del techo se ve, por primera vez en un mes, un cielo normal lleno de estrellas.',
       dmText:
         'El mejor final. La Lágrima, apagada, es una piedra negra muy pesada (vale 500 po para un coleccionista, o puede ser el núcleo de un objeto mágico en el futuro). Velkan entrega al grupo su bastón y su anillo, y les pide que entierren a sus aprendices.\n\nXP: subida a nivel 4. Recompensa del Señor de Fuenteclara: 300 po.',
       treasure: ['Lágrima Estelar apagada (500 po o componente mágico)', 'Bastón de Velkan (foco arcano)', 'Anillo de Velkan: una vez al día, conjuro Luz sin componentes', '300 po del Señor de Fuenteclara'],
@@ -298,7 +298,7 @@ export const torreAstronomo: AdventureModule = {
       image: `${IMG}/estrella.jpg`,
       ending: 'defeat',
       readAloud:
-        'Despertáis al pie del cerro, sobre la hierba quemada, sin recordar cómo bajasteis. Arriba, la torre brilla más que nunca. Del tubo de latón junto a la puerta sale, muy bajito, la voz de Velkan: "Ella dice que volveréis. Ella dice que ya lo ha visto."',
+        'Despiertan al pie del cerro, sobre la hierba quemada, sin recordar cómo bajaron. Arriba, la torre brilla más que nunca. Del tubo de latón junto a la puerta sale, muy bajito, la voz de Velkan: "Ella dice que volverán. Ella dice que ya lo ha visto."',
       dmText:
         'Derrota. La Lágrima "deja salir" al grupo porque ha visto que volverá. Si quieren intentarlo de nuevo tras un descanso largo, los guardianes derrotados siguen derrotados.',
       options: [],

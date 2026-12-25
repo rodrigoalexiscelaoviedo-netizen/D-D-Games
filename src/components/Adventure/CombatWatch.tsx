@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { parseDying } from '../../lib/combat-engine';
 
@@ -13,6 +14,8 @@ interface Row {
 }
 
 interface WatchState {
+  id: string;
+  open: boolean;
   round: number;
   currentName?: string;
   lastLine?: string;
@@ -33,13 +36,16 @@ const enemyCondition = (r: Row) => {
 export const CombatWatch = ({ playthroughId, sceneId }: { playthroughId: string; sceneId: string }) => {
   const [state, setState] = useState<WatchState | null>(null);
 
+  const navigate = useNavigate();
+  const { campaignId } = useParams();
+
   useEffect(() => {
     let alive = true;
 
     const load = async () => {
       const { data: combats } = await supabase
         .from('combats')
-        .select('id, round, turn_index, log')
+        .select('id, status, round, turn_index, log')
         .eq('playthrough_id', playthroughId)
         .eq('scene_id', sceneId)
         .order('created_at', { ascending: false })
@@ -68,6 +74,8 @@ export const CombatWatch = ({ playthroughId, sceneId }: { playthroughId: string;
       const rows = (parts ?? []) as Row[];
       if (alive) {
         setState({
+          id: combat.id,
+          open: !['finished', 'defeat', 'cancelled'].includes(combat.status ?? ''),
           round: Math.max(1, combat.round ?? 1),
           currentName: rows[combat.turn_index ?? 0]?.name,
           lastLine,
@@ -99,6 +107,12 @@ export const CombatWatch = ({ playthroughId, sceneId }: { playthroughId: string;
         <p className="cw-live-turn">
           Le toca a <strong>{state.currentName}</strong>
         </p>
+      )}
+
+      {state.open && campaignId && (
+        <button className="ps-btn ps-btn-primary" onClick={() => navigate(`/campaign/${campaignId}/combat/${state.id}`)}>
+          Entrar al combate
+        </button>
       )}
 
       <div className="cw-live-cols">

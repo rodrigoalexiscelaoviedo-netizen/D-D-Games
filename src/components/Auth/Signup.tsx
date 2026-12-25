@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { backTo } from '../../lib/back-to';
 
 export const Signup = () => {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const auth = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -28,9 +30,9 @@ export const Signup = () => {
     setIsLoading(true);
     try {
       await auth.signup(email, password);
-      navigate('/dashboard');
+      navigate(backTo(search), { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Signup failed');
+      setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
     } finally {
       setIsLoading(false);
     }
@@ -74,10 +76,8 @@ export const Signup = () => {
         </form>
 
         <p className="text-center">
-          ¿Ya tienes cuenta?{' '}
-          <a href="/" className="link">
-            Inicia sesión
-          </a>
+          ¿Ya tenés cuenta?{' '}
+          <Link to={`/entrar${search}`} className="link">Entrá</Link>
         </p>
       </div>
     </div>

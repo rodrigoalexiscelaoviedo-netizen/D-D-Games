@@ -274,6 +274,11 @@ function Feature({ f }: { f: MapFeature }) {
       </g>
     ),
     coffin: <path d={`M${x + 4} ${cy}L${x + 12} ${y + 6}L${x + w - 6} ${y + 6}L${x + w - 4} ${cy}L${x + w - 6} ${y + h - 6}L${x + 12} ${y + h - 6}Z`} fill="#5e4a38" stroke={INK} strokeWidth="2.5" />,
+    house: <rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} fill="#6d4c33" stroke={INK} strokeWidth="4" />,
+    tower: <circle cx={cx} cy={cy} r={Math.min(w, h) / 2 - 3} fill="#7d776e" stroke={INK} strokeWidth="5" />,
+    anvil: <rect x={x + 8} y={y + 13} width={w - 16} height={h - 26} fill="#3b3a3d" stroke={INK} strokeWidth="2.5" />,
+    crystal: <path d={`M${cx} ${y + 4}L${x + w - 6} ${cy}L${cx} ${y + h - 4}L${x + 6} ${cy}Z`} fill="#5d8fd8" stroke={INK} strokeWidth="2.5" />,
+    scarecrow: <circle cx={cx} cy={cy} r={S * 0.25} fill="#b9a27a" stroke={INK} strokeWidth="2" />,
     web: (
       <g stroke="#ede4d3" strokeOpacity="0.7" strokeWidth="1" fill="none">
         <path d={`M${x} ${y}L${x + w} ${y + h}M${x + w} ${y}L${x} ${y + h}M${cx} ${y}V${y + h}M${x} ${cy}H${x + w}`} />

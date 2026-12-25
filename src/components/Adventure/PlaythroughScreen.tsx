@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
@@ -16,6 +16,11 @@ import './playthrough-screen.css';
 import { SoundToggle } from '../UI/SoundToggle';
 import { RecentEvents } from './RecentEvents';
 import { PlayerSheet } from './PlayerSheet';
+import { supports3D } from '../../world3d/settings';
+
+import { useProposals } from '../../hooks/useProposals';
+
+const OnlineWorld = lazy(() => import('./OnlineWorld'));
 
 // Resumen en una línea de lo que dejó el combate (XP, niveles, personajes estabilizados).
 const describeAftermath = (a: Aftermath): string => {
@@ -53,6 +58,13 @@ export const PlaythroughScreen = () => {
   const [okNotice, setOkNotice] = useState<string | null>(null);
   // La ficha del jugador empieza abierta: es lo primero que necesita al retomar la partida.
   const [showSheet, setShowSheet] = useState(true);
+
+  const proposals = useProposals(playthroughId, scene?.id, user?.id);
+
+  // El mundo 3D queda abierto entre escenas y al volver de un combate.
+  const worldKey = `dnd_mundo_${playthroughId}`;
+  const [inWorld, setInWorld] = useState(() => supports3D() && sessionStorage.getItem(worldKey) === '1');
+  const openWorld = (on: boolean) => { setInWorld(on); sessionStorage.setItem(worldKey, on ? '1' : '0'); };
 
   const module = findModuleByOrigin(adventureOrigin);
   const moduleScene = module && scene ? module.scenes.find((s) => s.order === scene.scene_order) : undefined;
@@ -327,9 +339,10 @@ export const PlaythroughScreen = () => {
     try {
       setLoading(true);
 
-      const newFlags = selectedOption.sets_flag
-        ? { ...playthrough.flags, [selectedOption.sets_flag]: true }
-        : playthrough.flags;
+      // Se parte de lo último guardado: alguien pudo descubrir algo hace un segundo.
+      const { data: fresh } = await supabase.from('playthroughs').select('flags').eq('id', playthroughId).single();
+      const flags = fresh?.flags ?? playthrough.flags;
+      const newFlags = selectedOption.sets_flag ? { ...flags, [selectedOption.sets_flag]: true } : flags;
 
       const { data: updatedRows, error: updateError } = await supabase
         .from('playthroughs')
@@ -753,10 +766,23 @@ export const PlaythroughScreen = () => {
     setPlaythrough({ ...playthrough, flags: newFlags });
   };
 
+  // Lo que alguien descubre caminando queda anotado para toda la mesa. Se parte de lo último guardado para no pisar a nadie.
+  const handleDiscover = async (flag: string) => {
+    // Un jugador no puede modificar la partida: lo hace una función que solo acepta descubrimientos (sql/023).
+    const { data: saved, error: rpcError } = await supabase.rpc('discover_in_playthrough', { p_playthrough_id: playthroughId, p_flag: flag });
+    if (!rpcError && saved) { setPlaythrough((p) => (p ? { ...p, flags: saved } : p)); return; }
+    if (!isDM) return;
+    const { data: fresh } = await supabase.from('playthroughs').select('flags').eq('id', playthroughId).single();
+    const newFlags = { ...(fresh?.flags ?? playthrough.flags), [flag]: true };
+    const { error } = await supabase.from('playthroughs').update({ flags: newFlags, updated_at: new Date().toISOString() }).eq('id', playthroughId);
+    if (!error) setPlaythrough((p) => (p ? { ...p, flags: newFlags } : p));
+  };
+
   const visibleOptions = options.filter((opt) => {
     if (!opt.requires_flag) return true;
     return playthrough.flags[opt.requires_flag] === true;
   });
+  const ended = playthrough.status === 'completed' || (visibleOptions.length === 0 && scene.scene_type !== 'combate');
 
   const hiddenOptions = options.filter((opt) => {
     if (!opt.requires_flag) return false;
@@ -825,6 +851,37 @@ export const PlaythroughScreen = () => {
         </div>
       )}
 
+      {!ended && supports3D() && (
+        <div className="ps-world">
+          <p><strong>Caminen la escena en 3D.</strong> En primera o tercera persona, cada uno desde su compu o su teléfono.</p>
+          <button className="ps-btn ps-btn-primary" onClick={() => openWorld(true)}>Entrar al mundo 3D</button>
+        </div>
+      )}
+      {!ended && inWorld && playthroughId && (
+        <Suspense fallback={null}>
+          <OnlineWorld
+            playthroughId={playthroughId}
+            campaignId={playthrough.campaign_id}
+            userId={user?.id}
+            scene={scene}
+            options={visibleOptions}
+            module={module}
+            moduleScene={moduleScene}
+            flags={playthrough.flags ?? {}}
+            isDM={isDM}
+            loading={loading}
+            notice={notice}
+            onNotice={() => setNotice(null)}
+            onSelect={isDM ? handleSelectOption : proposals.propose}
+            votes={proposals.count}
+            proposed={proposals.mine}
+            onDiscover={handleDiscover}
+            onCombat={scene.scene_type === 'combate' ? handleInitiateCombat : undefined}
+            onClose={() => openWorld(false)}
+          />
+        </Suspense>
+      )}
+
       {!isDM && playthrough?.campaign_id && (
         <div className="ps-hint-bar">
           <button className="ps-btn ps-btn-ghost" aria-expanded={showSheet} onClick={() => setShowSheet((v) => !v)}>
@@ -866,7 +923,7 @@ export const PlaythroughScreen = () => {
 
       {/* key por escena: al cambiar de escena el contenido entra con una transición suave. */}
       <div key={scene.id} className="ps-scene">
-      {(playthrough.status === 'completed' || (visibleOptions.length === 0 && scene.scene_type !== 'combate')) ? (
+      {ended ? (
         <FinalAdventureScreen
           playthrough={playthrough}
           onGoToPreviousScene={hasPreviousScene ? handleGoToPreviousScene : undefined}
@@ -882,7 +939,9 @@ export const PlaythroughScreen = () => {
           sceneId={scene.id}
           scene={toPlayerScene(scene)}
           options={visibleOptions.map(toPlayerOption)}
-          onSelectOption={handleSelectOption}
+          onSelectOption={isDM ? handleSelectOption : proposals.propose}
+          proposing={!isDM}
+          proposed={isDM ? undefined : proposals.mine}
           isLoading={loading}
           module={module}
           moduleScene={moduleScene}

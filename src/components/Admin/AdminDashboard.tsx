@@ -1,21 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { generateBulkAdventures, getGeneratedAdventures } from '../../lib/adventure-bulk-generator';
 import './admin-dashboard.css';
-
-interface GenerationProgress {
-  current: number;
-  total: number;
-  name: string;
-}
 
 export const AdminDashboard = () => {
   const navigate = useNavigate();
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [progress, setProgress] = useState<GenerationProgress | null>(null);
   const [adventures, setAdventures] = useState<any[]>([]);
   const [creatures, setCreatures] = useState<number>(0);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -44,38 +35,13 @@ export const AdminDashboard = () => {
         .from('creatures')
         .select('*', { count: 'exact', head: true });
 
-      const advs = await getGeneratedAdventures();
-      setAdventures(advs);
+      const { data: advs, error } = await supabase.from('adventures').select('*').order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      setAdventures(advs ?? []);
       setCreatures(creatureCount || 0);
     } catch (error) {
       console.error('Error loading stats:', error);
       setNotice({ kind: 'error', text: 'No pudimos cargar los números. Probá recargar la página.' });
-    }
-  };
-
-  const handleGenerateAdventures = async () => {
-    if (!window.confirm('¿Generar 10 aventuras nuevas con Gemini? Puede tardar entre 5 y 10 minutos.')) return;
-
-    setGenerating(true);
-    setNotice(null);
-    try {
-      const result = await generateBulkAdventures((current, total, name) => {
-        setProgress({ current, total, name });
-      });
-
-      const errors = result.errors.length > 0 ? ` Primeros errores: ${result.errors.slice(0, 3).join(' · ')}` : '';
-      setNotice({
-        kind: result.failed > 0 ? 'error' : 'ok',
-        text: `Terminó la generación: ${result.success} aventuras creadas y ${result.failed} con error.${errors}`,
-      });
-
-      setProgress(null);
-      loadStats();
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Error desconocido';
-      setNotice({ kind: 'error', text: `No se pudo generar. ${msg}` });
-    } finally {
-      setGenerating(false);
     }
   };
 
@@ -106,15 +72,13 @@ export const AdminDashboard = () => {
     );
   }
 
-  const pct = progress ? Math.round((progress.current / progress.total) * 100) : 0;
-
   return (
     <div className="ad">
       <header className="ad-top">
         <button className="ad-back" onClick={() => navigate('/dashboard')}>← Volver al inicio</button>
         <p className="ad-eyebrow">Herramientas internas</p>
         <h1>Panel de administración</h1>
-        <p className="ad-lede">Desde acá generás aventuras nuevas y mirás cuántos datos hay cargados.</p>
+        <p className="ad-lede">Desde acá mirás cuántos datos hay cargados.</p>
       </header>
 
       <main className="ad-main">
@@ -129,7 +93,7 @@ export const AdminDashboard = () => {
           <div className="ad-stat">
             <span className="ad-stat-label">Aventuras</span>
             <span className="ad-stat-value">{adventures.length}</span>
-            <span className="ad-stat-hint">Generadas con Gemini</span>
+            <span className="ad-stat-hint">Las 50 más nuevas que podés ver</span>
           </div>
           <div className="ad-stat">
             <span className="ad-stat-label">Criaturas</span>
@@ -140,35 +104,14 @@ export const AdminDashboard = () => {
 
         <section className="ad-card" aria-labelledby="ad-gen-title">
           <h2 id="ad-gen-title">Crear aventuras nuevas</h2>
-          <p className="ad-hint">
-            Crea 10 aventuras completas con Gemini. Cada una tiene varias escenas, encuentros y decisiones para el grupo.
-          </p>
-
-          {!generating && !progress && (
-            <div className="ad-row">
-              <button className="ad-btn ad-btn-primary" onClick={handleGenerateAdventures}>
-                Generar 10 aventuras
-              </button>
-              <span className="ad-hint">Tarda entre 5 y 10 minutos.</span>
-            </div>
-          )}
-
-          {progress && (
-            <div className="ad-progress" role="status">
-              <div className="ad-bar" aria-hidden="true">
-                <div className="ad-bar-fill" style={{ width: `${pct}%` }} />
-              </div>
-              <p>
-                Aventura {progress.current} de {progress.total}: <strong>{progress.name}</strong>
-              </p>
-            </div>
-          )}
+          <p className="ad-hint">La creación con IA está en una pantalla propia, abierta a cualquiera que tenga cuenta.</p>
+          <div className="ad-row"><button className="ad-btn ad-btn-primary" onClick={() => navigate('/crear')}>Crear una aventura</button></div>
         </section>
 
         <section className="ad-card" aria-labelledby="ad-list-title">
-          <h2 id="ad-list-title">Aventuras generadas</h2>
+          <h2 id="ad-list-title">Últimas aventuras</h2>
           {adventures.length === 0 ? (
-            <p className="ad-empty">Todavía no hay aventuras generadas. Creá algunas arriba.</p>
+            <p className="ad-empty">Todavía no hay aventuras.</p>
           ) : (
             <ul className="ad-list">
               {adventures.map((adv) => (

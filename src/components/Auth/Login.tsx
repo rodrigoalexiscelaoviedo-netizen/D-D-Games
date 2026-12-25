@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { backTo } from '../../lib/back-to';
 
 export const Login = () => {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const auth = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,9 +18,9 @@ export const Login = () => {
     setIsLoading(true);
     try {
       await auth.login(email, password);
-      navigate('/dashboard');
+      navigate(backTo(search), { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError(err instanceof Error ? err.message : 'No se pudo entrar. Revisá el email y la contraseña.');
     } finally {
       setIsLoading(false);
     }
@@ -55,10 +57,9 @@ export const Login = () => {
 
         <p className="text-center">
           ¿Sin cuenta?{' '}
-          <a href="/signup" className="link">
-            Registrate
-          </a>
+          <Link to={`/signup${search}`} className="link">Registrate</Link>
         </p>
+        <p className="text-center"><Link to="/" className="link">Jugar sin cuenta</Link></p>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { cerrarCombate, treasureForScene, type Aftermath } from '../../lib/combat-return';
@@ -15,6 +15,9 @@ import { SoundToggle } from '../UI/SoundToggle';
 import { useAuth } from '../../hooks/useAuth';
 import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, type CatalogSpell } from '../../lib/spell-catalog';
 import type { SpellEntry } from '../../lib/types';
+import { supports3D } from '../../world3d/settings';
+
+const CombatWorld = lazy(() => import('./CombatWorld'));
 
 type Phase = 'awaiting_player' | 'awaiting_dm_continue' | 'showing_roll' | 'finished';
 
@@ -76,6 +79,10 @@ type PickingFor = 'attack' | 'ability' | 'spell' | null;
 const superiorityMaxFor = (level: number): number => (level >= 15 ? 6 : level >= 7 ? 5 : 4);
 const superiorityDieFor = (level: number): number => (level >= 18 ? 12 : level >= 10 ? 10 : 8);
 
+/** Resumen de lo que se ve: si cambia, hay que volver a leer el combate. */
+const signature = (c: any, list: any[]): string =>
+  JSON.stringify([c?.turn_index ?? 0, c?.round ?? 1, (c?.log ?? '').length, list.map((p) => [p.id, p.hp_current, p.pos_x, p.pos_y, p.status, p.has_fled, p.temp_ac_bonus])]);
+
 export const CombatScreen = () => {
   const { campaignId, combatId } = useParams();
   const navigate = useNavigate();
@@ -99,6 +106,7 @@ export const CombatScreen = () => {
   const [maneuverNext, setManeuverNext] = useState(false);
   const [pickedSpell, setPickedSpell] = useState<string | null>(null);
   const [spellMenu, setSpellMenu] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const [beam, setBeam] = useState<{
     x1: number; y1: number; x2: number; y2: number; w: number; h: number; kind: 'hit' | 'miss';
@@ -146,6 +154,9 @@ export const CombatScreen = () => {
   const SPELLCASTERS = SLOT_CASTER_CLASSES;
   const [portraitMap, setPortraitMap] = useState<Record<string, string | null>>({});
   const [aftermath, setAftermath] = useState<(Aftermath & { playthroughId: string; treasure: string[] }) | null>(null);
+  const [raceMap, setRaceMap] = useState<Record<string, string | null>>({});
+  const [in3D, setIn3D] = useState(() => supports3D() && localStorage.getItem('dnd_combate_3d') !== '0');
+  const switch3D = (on: boolean) => { setIn3D(on); localStorage.setItem('dnd_combate_3d', on ? '1' : '0'); };
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState('');
   const [animationQueue, setAnimationQueue] = useState<Array<{ id: string; type: 'attack' | 'damage' | 'heal' | 'miss'; value?: number; x: number; y: number }>>([]);
@@ -207,7 +218,7 @@ export const CombatScreen = () => {
     if (charIds.length > 0) {
       const { data: chars } = await supabase
         .from('characters')
-        .select('id, character_class, subclass, level, str, dex, int, wis, cha, portrait_url, inventory, spell_slots, spells, player_user_id')
+        .select('id, race, character_class, subclass, level, str, dex, int, wis, cha, portrait_url, inventory, spell_slots, spells, player_user_id')
         .in('id', charIds);
       setMyCharacterId((chars || []).find((ch) => ch.player_user_id === user?.id)?.id ?? null);
       const inv: Record<string, any[]> = {};
@@ -246,6 +257,7 @@ export const CombatScreen = () => {
         portraits[c.id] = c.portrait_url ?? null;
       });
       setClassMap(map);
+      setRaceMap(Object.fromEntries((chars || []).map((c) => [c.id, c.race ?? null])));
       setStrMap(strengths);
       setPortraitMap(portraits);
     }
@@ -259,7 +271,7 @@ export const CombatScreen = () => {
     const actor = (p || [])[c?.turn_index ?? 0];
     setPhase(actor?.is_player ? 'awaiting_player' : 'awaiting_dm_continue');
     return { c, p: p || [], over: null };
-  }, [combatId]);
+  }, [combatId, user?.id]);
 
   useEffect(() => {
     (async () => {
@@ -267,6 +279,33 @@ export const CombatScreen = () => {
       setLoading(false);
     })();
   }, [refetch]);
+
+  const leave = useCallback(() => {
+    if (combat?.playthrough_id) navigate(`/campaign/${campaignId}/play/${combat.playthrough_id}`);
+    else navigate(`/campaign/${campaignId}`);
+  }, [combat?.playthrough_id, campaignId, navigate]);
+
+  // Cada uno juega desde su aparato: lo que hacen los demás aparece solo.
+  // Mientras se elige objetivo o se muestra una tirada no se toca nada.
+  const still = useRef(true);
+  still.current = busy || closing || !!aftermath || !!pickingTarget || spellMenu || phase === 'showing_roll';
+  const shown = useRef('');
+  shown.current = signature(combat, participants);
+  useEffect(() => {
+    if (loading || !combatId) return;
+    const id = window.setInterval(async () => {
+      if (still.current || document.hidden) return;
+      const [{ data: c }, { data: p }] = await Promise.all([
+        supabase.from('combats').select('turn_index, round, status, log').eq('id', combatId).maybeSingle(),
+        supabase.from('combat_participants').select('id, hp_current, pos_x, pos_y, status, has_fled, temp_ac_bonus').eq('combat_id', combatId).order('turn_order', { ascending: true }),
+      ]);
+      if (still.current || !c || !p) return;
+      // Alguien ya cerró el combate: se vuelve a la historia.
+      if (['finished', 'defeat', 'cancelled'].includes(c.status ?? '')) { leave(); return; }
+      if (signature(c, p) !== shown.current) await refetch();
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [combatId, loading, leave, refetch]);
 
   const current = participants[combat?.turn_index ?? 0];
   const enemies = participants.filter((p) => !p.is_player);
@@ -901,6 +940,9 @@ export const CombatScreen = () => {
   // antes de volver a la aventura (antes saltaba directo y no se veía nada).
   const closeCombat = async (resultado: 'victory' | 'defeat') => {
     if (!combat || !combatId || closing || aftermath) return;
+    // El reparto y el cambio de escena los hace una sola persona. Si el golpe final lo da un jugador,
+    // su pantalla espera: antes se entregaba la experiencia dos veces.
+    if (combat.playthrough_id && myRole !== 'dm') return;
     setClosing(true);
     setCloseError('');
 
@@ -924,10 +966,6 @@ export const CombatScreen = () => {
   };
 
   // Salir sin terminar: el combate queda guardado y se puede retomar desde la escena.
-  const leave = () => {
-    if (combat?.playthrough_id) navigate(`/campaign/${campaignId}/play/${combat.playthrough_id}`);
-    else navigate(`/campaign/${campaignId}`);
-  };
 
   const finish = async () => {
     const outcome = isCombatOver(participants);
@@ -942,6 +980,7 @@ export const CombatScreen = () => {
     );
   }
 
+  const people3D = Object.fromEntries(Object.keys(classMap).map((id) => [id, { cls: classMap[id], race: raceMap[id] ?? null }]));
   const outcome = isCombatOver(participants);
   const foes = enemies;
   // El director controla todo (turnos enemigos y cualquier personaje). Un jugador actúa solo con su personaje, cuando le toca.
@@ -1052,8 +1091,43 @@ export const CombatScreen = () => {
     </div>
   );
 
+  // El mismo tablero, en 3D. Tocar una casilla celeste mueve; tocar a un enemigo marcado lo ataca.
+  const aim = (e: any) =>
+    pickingTarget === 'spell' && pickedSpell ? doSpell(pickedSpell, e) : pickingTarget === 'ability' ? doAbility(e) : doAttack(e, maneuverNext);
+  const world3D = in3D && supports3D() && !outcome && !aftermath;
+  const full = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else root.current?.requestFullscreen?.().catch(() => undefined);
+  };
+  const renderWorld = () => (
+    <>
+      <Suspense fallback={<div className="cs-world cs-world-wait" role="status">Preparando el campo de batalla…</div>}>
+        <CombatWorld
+          playthroughId={combat?.playthrough_id}
+          sceneId={combat?.scene_id}
+          fighters={participants}
+          people={people3D}
+          currentId={current?.id}
+          viewerId={isDirector ? undefined : participants.find((p) => p.character_id && p.character_id === myCharacterId)?.id}
+          roll={phase === 'showing_roll' ? lastRoll : null}
+          canMove={(x, y) => canMoveNow && !!current && !occupiedAt(participants, x, y, current.id) && distance(current, { pos_x: x, pos_y: y }) > 0 && distance(current, { pos_x: x, pos_y: y }) <= MOVE_SPEED}
+          targets={canActNow && phase === 'awaiting_player' ? aliveEnemies.filter((e) => pickingTarget || distance(current, e) <= MELEE_REACH).map((e) => e.id) : []}
+          onMove={moveTo}
+          onTarget={(id) => { const e = aliveEnemies.find((x) => x.id === id); if (e) void aim(e); }}
+        />
+      </Suspense>
+      <p className="cs-hint cs-board-legend">
+        {canMoveNow
+          ? 'Tocá una casilla celeste para moverte. Si un enemigo está al lado, tocalo para atacarlo.'
+          : phase === 'awaiting_player' && !canActNow
+            ? `Esperá tu turno. Ahora juega ${current?.name}.`
+            : 'Arrastrá para mirar alrededor.'}
+      </p>
+    </>
+  );
+
   return (
-    <div className="cs">
+    <div className={`cs ${world3D ? 'is-3d' : ''}`} ref={root}>
       <header className="cs-top">
         <div className="cs-top-title">
           <p className="cs-eyebrow">Combate en curso</p>
@@ -1061,6 +1135,7 @@ export const CombatScreen = () => {
         </div>
         <div className="cs-top-actions">
           <SoundToggle />
+          {world3D && document.fullscreenEnabled && <button className="cs-btn cs-btn-ghost cs-full" onClick={full}>Pantalla completa</button>}
           <button className="cs-btn cs-btn-ghost" onClick={leave} title="El combate queda guardado y lo podés retomar desde la escena">
             Pausar y volver
           </button>
@@ -1079,7 +1154,13 @@ export const CombatScreen = () => {
 
       <div className="cs-body">
         <section className="cs-stage" aria-live="polite">
-          {!outcome && !aftermath && renderBoard()}
+          {!outcome && !aftermath && supports3D() && (
+            <div className="st-seg cs-view" role="group" aria-label="Cómo ver el combate">
+              <button aria-pressed={in3D} onClick={() => switch3D(true)}>En 3D</button>
+              <button aria-pressed={!in3D} onClick={() => switch3D(false)}>Mapa plano</button>
+            </div>
+          )}
+          {!outcome && !aftermath && (in3D ? renderWorld() : renderBoard())}
 
           {aftermath && (
             <div className={`cs-outcome ${aftermath.resultado === 'victory' ? 'cs-win' : 'cs-lose'}`}>

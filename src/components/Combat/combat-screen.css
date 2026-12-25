@@ -271,3 +271,40 @@
 .cs-beam-line.is-miss { stroke: #8a8a8a; }
 @keyframes cs-beam-run { to { stroke-dashoffset: -16; } }
 @media (prefers-reduced-motion: reduce) { .cs-beam-line { animation: none; } }
+
+/* Combate en 3D */
+.cs-world { position: relative; width: 100%; height: clamp(340px, 60vh, 640px); border: 1px solid var(--border-gold); border-radius: var(--radius); overflow: hidden; background: #0b0a0d; }
+.cs-world-wait { display: grid; place-items: center; color: var(--ink-muted); }
+.cs-world-tools { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 8px; }
+.cs-view { align-self: center; }
+.cs:fullscreen { overflow: auto; }
+.is-3d .cs-hint-bar, .is-3d .cs-board-legend { display: none; }
+.is-3d .cs-body { max-width: none; padding: 14px 18px 18px; gap: 16px; }
+.is-3d .cs-stage { position: relative; display: block; min-height: 0; height: calc(100dvh - 118px); }
+.is-3d .cs-world { height: 100%; }
+.is-3d .cs-view { position: absolute; z-index: 6; top: 10px; left: 10px; }
+.is-3d .cs-turn { position: absolute; z-index: 6; left: 10px; bottom: 10px; max-width: min(400px, calc(100% - 20px)); box-sizing: border-box; padding: 12px 16px; display: grid; grid-template-columns: auto 1fr; gap: 0 12px; text-align: left; background: rgba(20, 15, 11, 0.9); }
+.is-3d .cs-turn > :not(:first-child) { grid-column: 2; margin: 0; }
+.is-3d .cs-turn > :first-child { grid-row: 1 / span 4; }
+.is-3d .cs-turn h2 { font-size: 21px; }
+.is-3d .cs-roll { position: absolute; z-index: 7; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(430px, calc(100% - 20px)); box-sizing: border-box; padding: 14px 16px; background: rgba(20, 15, 11, 0.92); }
+@media (min-width: 960px) {
+  .is-3d .cs-body { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto 1fr; }
+  .is-3d .cs-stage { grid-row: 1 / span 2; }
+  .is-3d .cs-actions { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; }
+  .is-3d .cs-side { grid-column: 2; grid-row: 2; }
+}
+@media (max-width: 959px) {
+  .is-3d .cs-body { padding: 0 0 18px; }
+  .is-3d .cs-stage { height: 54dvh; }
+  .is-3d .cs-world { border-width: 0 0 1px; border-radius: 0; }
+  .is-3d .cs-actions, .is-3d .cs-side { padding: 0 14px; }
+  .is-3d .cs-turn .cs-hint { display: none; }
+}
+/* Teléfono apaisado: la escena a un lado y las acciones al otro. */
+@media (max-width: 959px) and (orientation: landscape) and (max-height: 520px) {
+  .is-3d .cs-top { padding: 6px 12px; } .is-3d .cs-top .cs-eyebrow { display: none; }
+  .is-3d .cs-body { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 10px; }
+  .is-3d .cs-stage { grid-column: 1; grid-row: 1 / span 2; height: calc(100dvh - 62px); position: sticky; top: 0; }
+  .is-3d .cs-actions { grid-column: 2; padding: 8px 10px 0 0; } .is-3d .cs-side { grid-column: 2; padding: 0 10px 0 0; }
+}

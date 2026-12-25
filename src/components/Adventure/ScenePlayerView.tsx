@@ -11,13 +11,16 @@ interface Props {
   scene: PlayerSceneData;
   options: PlayerOptionData[];
   onSelectOption?: (optionId: string) => Promise<void>;
+  /** Un jugador propone y el director confirma; el director, en vista de jugadores, elige directo. */
+  proposing?: boolean;
+  proposed?: string;
   isLoading?: boolean;
   module?: AdventureModule;
   moduleScene?: ModuleScene;
   flags?: Record<string, boolean>;
 }
 
-export const ScenePlayerView = ({ playthroughId, sceneId, scene, options, onSelectOption, isLoading, module, moduleScene, flags = {} }: Props) => {
+export const ScenePlayerView = ({ playthroughId, sceneId, scene, options, onSelectOption, proposing = false, proposed, isLoading, module, moduleScene, flags = {} }: Props) => {
   const hint = PLAYER_SCENE_HELP[scene.scene_type] ? (
     <p className="ps-hint">{PLAYER_SCENE_HELP[scene.scene_type]}</p>
   ) : null;
@@ -55,6 +58,15 @@ export const ScenePlayerView = ({ playthroughId, sceneId, scene, options, onSele
     );
   }
 
+  if (options.length === 1 && proposing) {
+    return (
+      <div className="ps-player-body">
+        {content}
+        <p className="ps-panel-note" role="status">El director sigue la historia cuando estén listos.</p>
+      </div>
+    );
+  }
+
   if (options.length === 1) {
     return (
       <div className="ps-player-body">
@@ -75,16 +87,18 @@ export const ScenePlayerView = ({ playthroughId, sceneId, scene, options, onSele
       {content}
       <section className="ps-player-choices" aria-labelledby="ps-choices-title">
         <h2 id="ps-choices-title" className="ps-subtitle-player">¿Qué hacen?</h2>
-        <p className="ps-panel-note">Elijan una opción. La aventura sigue desde ahí.</p>
+        <p className="ps-panel-note">{proposing ? 'Tocá la que te guste. El director la ve y decide cuándo seguir.' : 'Elijan una opción. La aventura sigue desde ahí.'}</p>
         <div className="ps-option-list">
           {options.map((opt) => (
             <button
               key={opt.id}
-              className="ps-option"
+              className={`ps-option ${proposed === opt.id ? 'is-proposed' : ''}`}
+              aria-pressed={proposing ? proposed === opt.id : undefined}
               onClick={() => onSelectOption?.(opt.id)}
               disabled={isLoading}
             >
               <span className="ps-option-label">{opt.player_label}</span>
+              {proposed === opt.id && <span className="ps-option-mine">Tu propuesta</span>}
             </button>
           ))}
         </div>

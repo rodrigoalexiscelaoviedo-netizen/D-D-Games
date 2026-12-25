@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { chapterIntro, sagaEpilogue, type ChapterRecord } from '../../content/saga';
+import { useAuth } from '../../hooks/useAuth';
+import { openNextChapter } from '../../story/online';
 import { supabase } from '../../lib/supabase';
 import type { Playthrough } from '../../lib/adventure-types';
 import type { AdventureModule, ModuleScene } from '../../content/modules/types';
@@ -45,6 +49,19 @@ interface LogEntry {
   created_at: string;
 }
 
+/** Lo que decidieron en capítulos anteriores, guardado en las marcas `prev:` de la partida. */
+export function chapterHistory(flags: Record<string, unknown> = {}): ChapterRecord[] {
+  const out = new Map<string, ChapterRecord>();
+  for (const [k, v] of Object.entries(flags)) {
+    const [prev, slug, a, b] = k.split(':');
+    if (prev !== 'prev' || !slug || v !== true) continue;
+    const r = out.get(slug) ?? { slug, ending: 'neutral', flags: {} };
+    if (a === 'ending') r.ending = b as ChapterRecord['ending']; else r.flags[a] = true;
+    out.set(slug, r);
+  }
+  return [...out.values()];
+}
+
 export const FinalAdventureScreen = ({
   playthrough,
   onGoToPreviousScene,
@@ -55,6 +72,31 @@ export const FinalAdventureScreen = ({
 }: Props) => {
   const ending = moduleScene?.ending ?? 'neutral';
   const nextModule = module ? MODULES[MODULES.findIndex((m) => m.slug === module.slug) + 1] : undefined;
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [opening, setOpening] = useState(false);
+  const [openId, setOpenId] = useState('');
+  const record: ChapterRecord[] = module ? [...chapterHistory(playthrough.flags as Record<string, unknown>), { slug: module.slug, ending, flags: Object.fromEntries(Object.entries(playthrough.flags ?? {}).filter(([k]) => !k.startsWith('prev:'))) as Record<string, boolean> }] : [];
+  const bridge = !module || !moduleScene ? null : nextModule ? chapterIntro(MODULES.indexOf(nextModule), record) : MODULES.includes(module) ? sagaEpilogue(record) : null;
+
+  // Cuando quien dirige abre el capítulo siguiente, a los demás les aparece el botón para entrar.
+  useEffect(() => {
+    if (isDM || !nextModule || !user) return;
+    const look = async () => {
+      const { data } = await supabase.from('playthrough_participants').select('playthrough_id, playthroughs!inner(id, campaign_id, status, started_at)').eq('user_id', user.id).eq('playthroughs.campaign_id', playthrough.campaign_id).eq('playthroughs.status', 'active').gt('playthroughs.started_at', playthrough.started_at).limit(1);
+      if (data?.length) setOpenId(data[0].playthrough_id as string);
+    };
+    void look();
+    const t = setInterval(() => void look(), 5000);
+    return () => clearInterval(t);
+  }, [isDM, nextModule, user, playthrough.campaign_id, playthrough.started_at]);
+
+  const goNext = async () => {
+    if (!module || !nextModule || !user) return;
+    setOpening(true); setError(null);
+    try { const id = await openNextChapter({ id: playthrough.id, campaign_id: playthrough.campaign_id, flags: (playthrough.flags ?? {}) as Record<string, unknown> }, module, nextModule, ending, user.id); navigate(`/campaign/${playthrough.campaign_id}/play/${id}`); }
+    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo abrir el capítulo siguiente.'); setOpening(false); }
+  };
   const [log, setLog] = useState<LogEntry[]>([]);
   const [logLoading, setLogLoading] = useState(true);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -153,10 +195,14 @@ export const FinalAdventureScreen = ({
             </div>
           )}
 
-          {nextModule && ending !== 'defeat' && (
-            <p className="pe-next">
-              Siguiente paso de la campaña: <strong>{nextModule.title}</strong> (nivel {nextModule.level}).
-            </p>
+          {bridge && <ReadAloud text={bridge.text} label={bridge.title} />}
+          {nextModule && (
+            <div className="pe-next">
+              <p>Sigue el capítulo <strong>{nextModule.title}</strong>, de nivel {nextModule.level}. Todo lo que decidieron queda guardado: pueden seguir ahora u otro día.</p>
+              {isDM ? <button className="ps-btn ps-btn-primary" disabled={opening} onClick={() => void goNext()}>{opening ? 'Preparando el capítulo…' : 'Empezar el capítulo siguiente'}</button>
+                : openId ? <button className="ps-btn ps-btn-primary" onClick={() => navigate(`/campaign/${playthrough.campaign_id}/play/${openId}`)}>Entrar al capítulo siguiente</button>
+                : <p className="pe-hint">Cuando quien dirige lo abra, acá aparece el botón para entrar.</p>}
+            </div>
           )}
         </section>
       )}

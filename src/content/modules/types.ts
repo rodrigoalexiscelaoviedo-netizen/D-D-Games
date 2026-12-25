@@ -14,7 +14,7 @@ export type FeatureKind =
   | 'pillar' | 'barrel' | 'crate' | 'table' | 'door' | 'tree' | 'rock'
   | 'altar' | 'stairs' | 'fire' | 'bed' | 'chest' | 'statue' | 'rubble'
   | 'bell' | 'wagon' | 'tent' | 'bookshelf' | 'well' | 'bush' | 'bar'
-  | 'telescope' | 'coffin' | 'web';
+  | 'telescope' | 'coffin' | 'web' | 'house' | 'tower' | 'anvil' | 'crystal' | 'scarecrow';
 
 export interface MapArea {
   id: string;
@@ -73,6 +73,8 @@ export interface ModuleNpc {
   name: string;
   role: string;
   voice: string;
+  /** Charla propia (aventuras creadas); las de la saga están en content/saga. */
+  dialogue?: { greeting: string; topics: { ask: string; answer: string }[] };
 }
 
 export interface ModuleOption {
@@ -82,6 +84,8 @@ export interface ModuleOption {
   to: string | null;
   setsFlag?: string;
   requiresFlag?: string;
+  /** La decisión se juega con un dado; si falla, se sigue por la opción `fallback`. */
+  check?: { skill: string; dc: number; fallback: number; failText: string };
 }
 
 export interface ModuleScene {
@@ -100,6 +104,8 @@ export interface ModuleScene {
    * Escena final: [].
    */
   options: ModuleOption[];
+  /** Lugar 3D predefinido (src/world3d/places.ts). Si falta, se deduce del mapa o del texto. */
+  place?: string;
   ambient?: Ambient;
   image?: string;
   map?: BattleMapDef;

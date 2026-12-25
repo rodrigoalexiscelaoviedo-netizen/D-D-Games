@@ -6,7 +6,12 @@ import { Signup } from './components/Auth/Signup';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
 
 // Cada pantalla se descarga recién cuando se entra a ella: la primera carga es mucho más liviana.
-const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Home = lazy(() => import('./pages/Home').then((m) => ({ default: m.Home })));
+const StartGame = lazy(() => import('./pages/StartGame').then((m) => ({ default: m.StartGame })));
+const CreateAdventure = lazy(() => import('./pages/CreateAdventure').then((m) => ({ default: m.CreateAdventure })));
+const EditAdventure = lazy(() => import('./pages/EditAdventure').then((m) => ({ default: m.EditAdventure })));
+const JoinTable = lazy(() => import('./pages/JoinTable').then((m) => ({ default: m.JoinTable })));
+const StoryScreen = lazy(() => import('./story/StoryScreen').then((m) => ({ default: m.StoryScreen })));
 const CampaignWizard = lazy(() => import('./components/Campaign/CampaignWizard').then((m) => ({ default: m.CampaignWizard })));
 const CampaignHome = lazy(() => import('./components/Campaign/CampaignHome').then((m) => ({ default: m.CampaignHome })));
 const CharacterForm = lazy(() => import('./components/Character/CharacterForm').then((m) => ({ default: m.CharacterForm })));
@@ -25,6 +30,10 @@ const BestiaryScreen = lazy(() => import('./components/Bestiario/BestiaryScreen'
 const AdminDashboard = lazy(() => import('./components/Admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 const Manual = lazy(() => import('./pages/Manual').then((m) => ({ default: m.Manual })));
 
+const World3DLab = import.meta.env.DEV ? lazy(() => import('./dev/World3DLab').then((m) => ({ default: m.World3DLab }))) : null;
+const MockTable = import.meta.env.DEV ? lazy(() => import('./dev/MockTable').then((m) => ({ default: m.MockTable }))) : null;
+const Portraits = import.meta.env.DEV ? lazy(() => import('./dev/Portraits').then((m) => ({ default: m.Portraits }))) : null;
+
 const guard = (el: ReactNode) => <ProtectedRoute>{el}</ProtectedRoute>;
 
 const PageLoading = () => (
@@ -40,9 +49,16 @@ export default function App() {
       <Router>
         <Suspense fallback={<PageLoading />}>
           <Routes>
-            <Route path="/" element={<Login />} />
+            <Route path="/" element={<Home />} />
+            <Route path="/historia" element={<Navigate to="/" replace />} />
+            <Route path="/jugar/:storyId" element={<StartGame />} />
+            <Route path="/historia/:storyId" element={<StoryScreen />} />
+            <Route path="/crear" element={<CreateAdventure />} />
+            <Route path="/crear/:slug" element={<EditAdventure />} />
+            <Route path="/unirse/:playthroughId" element={guard(<JoinTable />)} />
+            <Route path="/entrar" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
-            <Route path="/dashboard" element={guard(<Dashboard />)} />
+            <Route path="/dashboard" element={<Navigate to="/" replace />} />
             <Route path="/campaign/new" element={guard(<CampaignWizard />)} />
             <Route path="/campaign/:campaignId" element={guard(<CampaignHome />)} />
             <Route path="/campaign/:campaignId/characters" element={guard(<CharacterList />)} />
@@ -54,6 +70,9 @@ export default function App() {
             <Route path="/campaign/:campaignId/modules" element={guard(<ModuleLibrary />)} />
             <Route path="/campaign/:campaignId/modules/:slug" element={guard(<ModulePreview />)} />
             {import.meta.env.DEV && <Route path="/dev/modules/:slug" element={<ModulePreview />} />}
+            {World3DLab && <Route path="/dev/3d" element={<World3DLab />} />}
+            {MockTable && <Route path="/dev/mesa/*" element={<MockTable />} />}
+            {Portraits && <Route path="/dev/retratos" element={<Portraits />} />}
             <Route path="/campaign/:campaignId/admin/adventures" element={guard(<AdventureEditor />)} />
             <Route path="/campaign/:campaignId/play/:playthroughId/lobby" element={guard(<PlaythroughLobby />)} />
             <Route path="/campaign/:campaignId/wiki" element={guard(<CampaignWiki />)} />
@@ -61,7 +80,7 @@ export default function App() {
             <Route path="/campaign/:campaignId/play/:playthroughId" element={guard(<PlaythroughScreen />)} />
             <Route path="/bestiary" element={guard(<BestiaryScreen />)} />
             <Route path="/admin" element={guard(<AdminDashboard />)} />
-            <Route path="/manual" element={guard(<Manual />)} />
+            <Route path="/manual" element={<Manual />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </Suspense>

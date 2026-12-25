@@ -49,14 +49,23 @@ export const PlaythroughLobby = () => {
   const [error, setError] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const link = `${window.location.origin}/unirse/${playthroughId}`;
+  const shareLink = async () => {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Jugá con nosotros', text: 'Entrá a nuestra partida de D&D:', url: link }).catch(() => undefined); return; }
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { window.prompt('Copiá este enlace y mandáselo a tu grupo:', link); }
+  };
 
   useEffect(() => {
     void loadLobby();
-  }, [playthroughId, campaignId]);
+    // Quien dirige ve entrar a la gente sin recargar.
+    const t = setInterval(() => { if (!document.hidden) void loadLobby(true); }, 4000);
+    return () => clearInterval(t);
+  }, [playthroughId, campaignId, user?.id]);
 
-  const loadLobby = async () => {
+  const loadLobby = async (quiet = false) => {
     if (!playthroughId || !campaignId) return;
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const { data: pt, error: ptErr } = await supabase
         .from('playthroughs')
@@ -82,7 +91,7 @@ export const PlaythroughLobby = () => {
 
       // Si la persona ya eligió personaje (antes de este cambio), se la asigna como dueña de la ficha.
       const mine = (parts ?? []).find((p: any) => p.user_id === user?.id);
-      if (mine?.character_id && user?.id) {
+      if (!quiet && mine?.character_id && user?.id) {
         await supabase
           .from('characters')
           .update({ player_user_id: user.id })
@@ -97,9 +106,9 @@ export const PlaythroughLobby = () => {
         }))
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
+      if (!quiet) setError(err instanceof Error ? err.message : 'Error desconocido');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   };
 
@@ -234,7 +243,7 @@ export const PlaythroughLobby = () => {
     navigate(`/campaign/${campaignId}/play/${playthroughId}`);
   };
 
-  if (loading) return <div className="pl-state">Cargando lobby…</div>;
+  if (loading) return <div className="pl-state">Preparando la mesa…</div>;
 
   if (!playthrough) {
     return (
@@ -257,7 +266,7 @@ export const PlaythroughLobby = () => {
             ← Volver a la campaña
           </button>
           <p className="pl-eyebrow">{isDM ? 'Sos el director de juego' : 'Sos jugador'}</p>
-          <h1>Lobby de partida</h1>
+          <h1>Antes de empezar</h1>
           <p className="pl-meta">
             {plural(players.length, 'jugador', 'jugadores')} · {readyCount} de {players.length} listos
           </p>
@@ -279,7 +288,7 @@ export const PlaythroughLobby = () => {
               <li className="pl-seat is-ready">
                 <Portrait name="M" />
                 <div className="pl-seat-body">
-                  <span className="pl-seat-role">Máster</span>
+                  <span className="pl-seat-role">Dirige</span>
                   <span className="pl-seat-name">
                     {dm?.user_id === user?.id ? 'Vos' : 'Director de juego'}
                   </span>
@@ -335,8 +344,10 @@ export const PlaythroughLobby = () => {
 
             {isDM && (
               <div className="pl-invite">
-                <h3 className="pl-subtitle">Invitar jugador</h3>
-                <p className="pl-hint">Ingresá el email con el que se registró.</p>
+                <h3 className="pl-subtitle">Invitar jugadores</h3>
+                <p className="pl-hint">Mandales el enlace. Cada uno entra desde su compu o su teléfono y elige personaje.</p>
+                <button className="pl-btn pl-btn-primary" onClick={() => void shareLink()}>{copied ? 'Enlace copiado' : 'Copiar enlace de invitación'}</button>
+                <p className="pl-hint">O sumalos por el email con el que se registraron:</p>
                 <div className="pl-invite-row">
                   <input
                     type="email"
@@ -371,7 +382,7 @@ export const PlaythroughLobby = () => {
                 ) : (
                   <>
                     <div className="pl-picker" role="radiogroup" aria-label="Personajes">
-                      {characters.map((c) => {
+                      {characters.filter((c) => !participants.some((p) => p.confirmed && p.character_id === c.id)).map((c) => {
                         const selected = selectedCharacterId === c.id;
                         return (
                           <button
