@@ -326,3 +326,7 @@
   .is-3d .cs-stage { grid-column: 1; grid-row: 1 / span 2; height: calc(100dvh - 62px); position: sticky; top: 0; }
   .is-3d .cs-actions { grid-column: 2; padding: 8px 10px 0 0; } .is-3d .cs-side { grid-column: 2; padding: 0 10px 0 0; }
 }
+/* Retrato de enemigo: borde rojo y número para distinguir a varios iguales. */
+.cs-token-wrap { position: relative; display: inline-flex; flex: none; }
+.cs-token-wrap b { position: absolute; right: -4px; bottom: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: #7c1f2c; color: #fff; font: 700 11px/16px var(--font-title); text-align: center; }
+.cs-token-enemy { box-shadow: 0 0 0 2px #c4523c; }

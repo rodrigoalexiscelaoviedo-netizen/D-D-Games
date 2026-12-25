@@ -51,7 +51,8 @@
 .st-init { position: absolute; z-index: 10; top: 78px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; max-width: calc(100% - 24px); margin: 0; padding: 7px 8px 5px; background: #15100cd9; border: 1px solid #c9a24b38; border-radius: 6px; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .st-init li { flex: none; width: 58px; display: grid; justify-items: center; gap: 2px; font-size: 14px; opacity: .72; text-shadow: 0 1px 3px #000; }
 .st-init img, .st-init li > span { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid #7fb8d8; display: grid; place-items: center; font: 600 15px Cinzel, serif; background: #3a1612; }
-.st-init .is-enemy > span { border-color: #c4523c; }
+.st-init img { object-view-box: inset(5% 20% 47.6% 20%); }
+.st-init .is-enemy img { border-color: #c4523c; }
 .st-init .is-now { opacity: 1; } .st-init .is-now img, .st-init .is-now > span { border-color: var(--gold-bright); box-shadow: 0 0 0 3px #e3bd6355; }
 .st-init em { font-style: normal; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -110,7 +111,7 @@
 @keyframes st-drift { from { transform: scale(1.07); } to { transform: none; } }
 
 @media (max-width: 720px) {
-  .st-top { padding: max(10px, env(safe-area-inset-top)) 10px 20px; } .st-where strong { font-size: 17px; } .st-where span { display: none; }
+  .st-top { padding: max(10px, env(safe-area-inset-top)) 10px 20px; } .st-where strong { font-size: 17px; } .st-where span { display: none; } .st-where.is-fight { visibility: hidden; }
   .st-seg button { padding: 0 9px; }
   .st-party { left: 10px; top: 70px; display: flex; } .st-party button { grid-template-columns: 42px; justify-items: center; } .st-party img { width: 42px; height: 42px; grid-row: auto; } .st-party i { width: 42px; } .st-party span { font-size: 14px; }
   .st-init { top: 62px; }
@@ -130,7 +131,9 @@
   .st-panel > header { padding: 12px 16px 0; } .st-panel h2 { font-size: 19px; } .st-body { padding: 8px 16px 14px; gap: 10px; } .st-prose { font-size: 17px; } .st-choices button { padding: 8px 14px; min-height: 44px; font-size: 17px; }
   .st-where span { display: none; } .st-where strong { font-size: 17px; }
   .st-combat { gap: 6px; padding: 8px 12px; } .st-hint img, .st-tip, .st-hint small { display: none; }
-  .st-actions { flex-wrap: nowrap; overflow-x: auto; } .st-actions .st-btn { flex: 0 0 auto; min-height: 44px; padding: 5px 12px; }
+  .st-actions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .st-actions .st-btn { flex: 1 0 auto; min-height: 44px; padding: 5px 8px; font-size: 16px; } .st-actions .st-btn small { font-size: 13px; }
+  /* Terminar turno queda siempre a la vista aunque haya muchas acciones. */
+  .st-actions .st-btn:last-child { position: sticky; right: 0; box-shadow: -10px 0 12px #15100c; } .st-actions .st-btn:last-child:not(.is-main) { background: #1b1510; }
   .st-explore { bottom: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .st-play *, .st-interlude * { animation-duration: .01s !important; } }

@@ -107,6 +107,8 @@ export interface Fighter {
   saves?: { ok: number; bad: number };
   dead?: boolean;
   fled?: boolean;
+  /** Suma ataque furtivo cuando un aliado está junto al objetivo. */
+  rogue?: boolean;
 }
 
 export interface CombatEvent {
@@ -160,7 +162,7 @@ export function startCombat(mod: Pick<AdventureModule, 'monsters'>, scene: Modul
     const mod_ = abilityMod(h[attackAbilityFor(h.cls)]);
     return {
       id: h.id, name: h.name, side: 'hero', ref: h.id, hp: Math.max(1, h.hp), hpMax: h.hpMax, ac: h.ac, atk: mod_ + PROF, die: kit.die,
-      dmg: h.cls === 'Mago' ? 0 : mod_, range: kit.range, init: die(rng, 20) + abilityMod(h.dex), cell: take(base),
+      dmg: h.cls === 'Mago' ? 0 : mod_, range: kit.range, init: die(rng, 20) + abilityMod(h.dex), cell: take(base), rogue: h.cls === 'Pícaro',
     };
   });
   const maxD = Math.max(...region.map((c) => cellDistance(c, base)));
@@ -227,6 +229,25 @@ function damage(c: Combat, targetId: string, amount: number, crit = false): Comb
   return patch(c, t.id, { hp, ...(hp === 0 ? (t.side === 'hero' ? { saves: { ok: 0, bad: 0 }, raging: false } : { dead: true }) : {}) });
 }
 
+/** Rhoswen pelea con honor: se rinde cuando ya no puede ganar. */
+function surrender(c: Combat, id: string): Combat {
+  const t = c.fighters.find((f) => f.id === id);
+  if (t?.ref !== 'Capitán bandido' || t.dead || t.fled || t.hp > 15) return c;
+  return push(patch(c, id, { fled: true }), { kind: 'info', actor: id, text: `${t.name} suelta las armas y se rinde.` });
+}
+
+/** Casilla más cercana desde la que se llega a ese enemigo en este turno, o null si queda lejos. */
+export function approach(c: Combat, l: Layout, targetId: string): Cell | null {
+  const a = current(c), t = c.fighters.find((f) => f.id === targetId);
+  if (!t || !alive(a) || !alive(t)) return null;
+  let best: Cell | null = null, least = Infinity;
+  for (const [i, cost] of canReach(c, l)) {
+    const cell = { x: i % l.cols, y: Math.floor(i / l.cols) };
+    if (cost < least && cellDistance(cell, t.cell) <= a.range) { best = cell; least = cost; }
+  }
+  return best;
+}
+
 export function attack(c: Combat, targetId: string, rng: Rng = Math.random): Combat {
   const a = current(c);
   const t = c.fighters.find((f) => f.id === targetId);
@@ -244,7 +265,7 @@ export function attack(c: Combat, targetId: string, rng: Rng = Math.random): Com
     amount = dice(rng, k, a.die) + a.dmg;
     if (a.raging) amount += 2;
     const ally = c.fighters.some((f) => f.side === a.side && f.id !== a.id && alive(f) && cellDistance(f.cell, t.cell) <= 1);
-    const rogue = a.side === 'hero' && a.ref === 'pip';
+    const rogue = a.rogue || a.ref === 'pip';
     if (a.hidden || (rogue && ally)) { amount += dice(rng, k, 6); extra.push('ataque furtivo'); }
     if (a.smite) { amount += dice(rng, 2 * k, 8); extra.push('castigo divino'); }
     if (a.marked === t.id) { amount += dice(rng, k, 6); extra.push('marca del cazador'); }
@@ -261,9 +282,7 @@ export function attack(c: Combat, targetId: string, rng: Rng = Math.random): Com
       ? `${a.name} ${crit ? 'acierta un golpe crítico' : 'golpea'} a ${t.name}: ${dealt} de daño${extra.length ? ` (${extra.join(', ')})` : ''}.${tail}`
       : `${a.name} ataca a ${t.name} y falla (${d20} ${signed(a.atk)} contra ${t.ac}).`,
   });
-  // Rhoswen pelea con honor: se rinde cuando ya no puede ganar.
-  if (after.ref === 'Capitán bandido' && !after.dead && after.hp <= 15) next = push(patch(next, t.id, { fled: true }), { kind: 'info', actor: t.id, text: `${t.name} suelta las armas y se rinde.` });
-  return finish(next);
+  return finish(surrender(next, t.id));
 }
 
 export function spendAbility(c: Combat, heroes: Hero[], targetId?: string, rng: Rng = Math.random): { combat: Combat; heroes: Hero[] } {
@@ -295,7 +314,7 @@ export function spendAbility(c: Combat, heroes: Hero[], targetId?: string, rng: 
       if (!t) return same;
       const amount = dice(rng, 3, 4) + 3;
       const hit = damage(base, t.id, amount);
-      return done(push(hit, { kind: 'attack', actor: a.id, target: t.id, hit: true, amount, text: `Tres dardos de luz de ${a.name} golpean a ${t.name}: ${amount} de daño.${t.hp <= amount ? ` ${t.name} cae.` : ''}` }));
+      return done(surrender(push(hit, { kind: 'attack', actor: a.id, target: t.id, hit: true, amount, text: `Tres dardos de luz de ${a.name} golpean a ${t.name}: ${amount} de daño.${t.hp <= amount ? ` ${t.name} cae.` : ''}` }), t.id));
     }
     case 'mark': {
       const t = c.fighters.find((f) => f.id === targetId && alive(f)) ?? c.fighters.find((f) => f.side === 'enemy' && alive(f));

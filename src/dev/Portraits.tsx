@@ -13,6 +13,7 @@ const SHOTS: Shot[] = [
   ...Object.entries(NPC_LOOKS).map(([id, look]) => ({ name: `npc_${slug(id)}`, look, glow: '#6b5236' })),
   { name: 'bestiario_celestial', look: { body: 'f', outfit: 'ranger', cloth: '#f6efdd', skin: '#ffd9bd', hair: 'Hair_Long', hairColor: '#f0dfb0', plate: true, cape: '#e9dcc0', eyes: '#ffe9a8' }, glow: '#c9a24b' },
   ...([['constructo', 'armadura'], ['demonio', 'demonio'], ['dragon', 'dragón'], ['esqueleto', 'esqueleto'], ['gigante', 'ogro'], ['humanoide', 'bandido']] as const).map(([id, m]) => ({ name: `bestiario_${id}`, look: monsterLook(m), glow: '#5a2a1c', pose: 'combat' as const })),
+  ...['kobold', 'goblin', 'rata', 'lobo', 'necrofago', 'esqueleto', 'armadura', 'gargola', 'bandido', 'orco', 'cultista'].map((m) => ({ name: `monstruo_${m}`, look: monsterLook(m === 'necrofago' ? 'necrófago' : m), glow: '#5a2a1c', pose: 'combat' as const })),
 ];
 
 export const Portraits = () => {
@@ -43,6 +44,9 @@ export const Portraits = () => {
         const at = (head as THREE.Vector3 | null) ?? new THREE.Vector3(0, h * 0.88, 0);
         const cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 30), a = beast ? 0.72 : 0.36, d = (beast ? 3.3 : 2.05) * (beast ? 1 : Math.max(0.72, h / 1.75)) * (1 + (w - 1) * 0.6), y = at.y - 0.13 * (h / 1.75);
         cam.position.set(at.x + Math.sin(a) * d, y + 0.04, at.z + Math.cos(a) * d); cam.lookAt(at.x, y, at.z);
+        // Los animales van enteros y arriba, dentro del recorte redondo que usan las listas.
+        r.toneMappingExposure = s.look.body === 'wolf' ? 2.6 : 1.05;
+        if (beast) { const bd = s.look.body === 'rat' ? 5.6 : 7.4, by = h * 0.5 - 0.09 * bd; cam.position.set(Math.sin(a) * bd, by + 0.5, Math.cos(a) * bd); cam.lookAt(0, by, 0); }
         r.render(scene, cam); r.render(scene, cam);
         const url = r.domElement.toDataURL('image/png');
         const img = new Image(); img.src = url; img.width = 150; img.title = s.name; box.current?.append(img);

@@ -1,6 +1,7 @@
 // Piezas visuales y de texto del combate que no dependen del estado de la pelea.
 import { useEffect, useState } from 'react';
 import type { RollResult } from '../../lib/combat-engine';
+import { monsterPortrait } from '../../lib/creature-images';
 
 /** Ficha de un personaje o enemigo: retrato si hay, si no, inicial y número. */
 export const Token = ({
@@ -17,8 +18,9 @@ export const Token = ({
   /** Resalta a quien ataca o recibe el golpe: 'is-acting', 'is-hit' o 'is-missed'. */
   highlight?: string;
 }) => {
-  if (src) return <img className={`cs-token cs-token-${size} ${highlight}`} src={src} alt="" />;
+  const image = src || (enemy ? monsterPortrait(name) : null);
   const num = /(\d+)$/.exec(name.trim())?.[1] ?? '';
+  if (image) return <span className="cs-token-wrap"><img className={`cs-token cs-token-${size} ${enemy ? 'cs-token-enemy' : ''} ${highlight}`} src={image} alt="" />{enemy && num && <b aria-hidden="true">{num}</b>}</span>;
   return (
     <span className={`cs-token cs-token-${size} ${enemy ? 'is-enemy' : ''} ${highlight}`} aria-hidden="true">
       {name.trim().charAt(0).toUpperCase()}

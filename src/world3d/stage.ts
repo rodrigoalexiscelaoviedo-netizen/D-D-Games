@@ -532,7 +532,7 @@ export class Stage {
       if (room < 0.95) { const mid = this.clear(head, axis); if (mid > room + 0.08) { room = mid; side = 0; back.copy(axis); } }
       const s = Math.max(room, this.layout.enclosed ? Math.min(1, 2.4 / d) : 0);
       pos.copy(head).addScaledVector(back, s); look.copy(head).addScaledVector(right, side * s).addScaledVector(back, -0.6);
-      if (!v.explore) look.y -= this.camera.aspect < 1 ? 0.3 : hh < 480 ? 0.4 : 0.85;
+      if (!v.explore) look.y -= this.camera.aspect < 0.6 ? 0.45 : this.camera.aspect < 1 ? 0.3 : hh < 480 ? 0.4 : 0.85;
     }
     const f = this.snap || v.camera === 'first' ? 1 : 1 - Math.exp(-dt * (v.explore ? 13 : 5));
     if (this.snap && lead?.actor) this.snap = false;

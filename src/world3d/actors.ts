@@ -304,6 +304,8 @@ async function createBeast(look: Look): Promise<Actor> {
   let height = 0.85 * k;
   if (look.body === 'wolf') {
     // La escala del archivo es arbitraria: se normaliza a la altura real de un lobo.
+    // Sin esto los huesos todavía no tienen posición y la medida sale cientos de veces más grande.
+    inner.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(inner, true);
     const s = (0.95 * k) / Math.max(0.001, b.max.y - b.min.y);
     inner.scale.multiplyScalar(s);

@@ -154,7 +154,12 @@ export const useStory = create<StoryState>()(persist((set, get) => {
       return { controlled: on ? s.controlled.filter((c) => c !== hero) : [...s.controlled, hero] };
     }),
     move: (id, to) => combat(id, (c, _s, l) => R.moveTo(c, l, to)),
-    attack: (id, target) => combat(id, (c) => R.attack(c, target)),
+    // Si el enemigo no está al alcance pero se puede llegar, el héroe se acerca y ataca.
+    attack: (id, target) => combat(id, (c, _s, l) => {
+      if (c.acted || R.targets(c).some((t) => t.id === target)) return R.attack(c, target);
+      const to = R.approach(c, l, target);
+      return to ? R.attack(R.moveTo(c, l, to), target) : c;
+    }),
     ability: (id, target) => combat(id, (c, s) => R.spendAbility(c, s.heroes, target)),
     dodge: (id) => combat(id, (c) => R.dodge(c)),
     potion: (id) => combat(id, (c, s) => R.drinkPotion(c, s.heroes)),
