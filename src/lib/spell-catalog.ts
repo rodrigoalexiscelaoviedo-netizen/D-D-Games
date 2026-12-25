@@ -207,7 +207,8 @@ export function scaledSpellProfile(spell: CatalogSpell, slotLevel: number, chara
   const p = spellCombatProfile(spell);
   if (p.mode === 'narrative') return p;
   if (spell.level === 0) {
-    if (!/damage increases by \d+d\d+ when you reach/i.test(spell.higherLevel ?? '')) return p;
+    // Eldritch Blast crece en rayos, no en dados: se suman en una sola tirada (aproximación, mismo daño medio).
+    if (spell.slug !== 'eldritch-blast' && !/damage increases by \d+d\d+ when you reach/i.test(spell.higherLevel ?? '')) return p;
     const tier = characterLevel >= 17 ? 4 : characterLevel >= 11 ? 3 : characterLevel >= 5 ? 2 : 1;
     return { ...p, count: p.count * tier };
   }

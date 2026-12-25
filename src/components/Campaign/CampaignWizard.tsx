@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { Guidebook } from '../Layout/Guidebook';
 import { Step } from '../Shared/Step';
-import { SYSTEM_LABEL, PLAYSTYLE_LABEL, TONE_LABEL } from '../../lib/labels';
 
 export const CampaignWizard = () => {
   const navigate = useNavigate();
-  const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState({
@@ -17,14 +14,10 @@ export const CampaignWizard = () => {
     tone: 'heroic',
   });
 
-  const handleNext = () => { if (step < 4) setStep(step + 1); };
-  const handleBack = () => { if (step > 1) setStep(step - 1); };
-
   const handleFinish = async () => {
     setError('');
     if (!data.name.trim()) {
       setError('Ponele un nombre a la campaña');
-      setStep(2);
       return;
     }
     setSaving(true);
@@ -56,98 +49,30 @@ export const CampaignWizard = () => {
 
   return (
     <div className="wizard-container">
-      <div className="wizard-main">
-        {step === 1 && (
-          <Step title="Paso 1: ¿A qué juegan?">
-            {[
-              { v: 'dnd5e', label: 'D&D 5e (recomendado)' },
-              { v: 'pathfinder2e', label: 'Pathfinder 2e' },
-              { v: 'fate', label: 'Fate' },
-              { v: 'other', label: 'Otro' },
-            ].map((opt) => (
-              <label key={opt.v} className="radio-row">
-                <input
-                  type="radio"
-                  value={opt.v}
-                  checked={data.system === opt.v}
-                  onChange={(e) => setData({ ...data, system: e.target.value })}
-                />
-                {opt.label}
-              </label>
-            ))}
-          </Step>
-        )}
-
-        {step === 2 && (
-          <Step title="Paso 2: Info de la campaña">
-            <input
-              type="text"
-              placeholder="Nombre de la campaña"
-              value={data.name}
-              onChange={(e) => setData({ ...data, name: e.target.value })}
-              className="input-field"
-            />
-            <label className="field-label">Estilo de juego</label>
-            <select
-              value={data.playstyle}
-              onChange={(e) => setData({ ...data, playstyle: e.target.value })}
-              className="input-field"
-            >
-              <option value="tactical">Táctico (más combate)</option>
-              <option value="narrative">Narrativo (más interpretación)</option>
-              <option value="balanced">Equilibrado (recomendado)</option>
-            </select>
-          </Step>
-        )}
-
-        {step === 3 && (
-          <Step title="Paso 3: Tono de la partida">
-            {[
-              { v: 'heroic', label: 'Heroico' },
-              { v: 'dark', label: 'Oscuro' },
-              { v: 'comedic', label: 'Cómico' },
-            ].map((opt) => (
-              <label key={opt.v} className="radio-row">
-                <input
-                  type="radio"
-                  value={opt.v}
-                  checked={data.tone === opt.v}
-                  onChange={(e) => setData({ ...data, tone: e.target.value })}
-                />
-                {opt.label}
-              </label>
-            ))}
-          </Step>
-        )}
-
-        {step === 4 && (
-          <Step title="Paso 4: Confirmación">
-            <div className="summary">
-              <p><strong>Campaña:</strong> {data.name || '(sin nombre)'}</p>
-              <p><strong>Sistema:</strong> {SYSTEM_LABEL[data.system] ?? data.system}</p>
-              <p><strong>Estilo:</strong> {PLAYSTYLE_LABEL[data.playstyle] ?? data.playstyle}</p>
-              <p><strong>Tono:</strong> {TONE_LABEL[data.tone] ?? data.tone}</p>
-            </div>
-          </Step>
-        )}
-
-        {error && <p className="error-text">{error}</p>}
-
+      <form className="wizard-main" onSubmit={(e) => { e.preventDefault(); void handleFinish(); }}>
+        <Step title="Crear una campaña vacía">
+          <p>Es el lugar donde tu grupo guarda sus personajes, aventuras y notas. Si es tu primera vez, es más fácil elegir una historia lista en el inicio.</p>
+          <label className="field-label" htmlFor="cw-name">Nombre de la campaña</label>
+          <input id="cw-name" type="text" placeholder="Por ejemplo: Los jueves de dragones" value={data.name} onChange={(e) => setData({ ...data, name: e.target.value })} className="input-field" />
+          <label className="field-label" htmlFor="cw-style">¿Qué les gusta más?</label>
+          <select id="cw-style" value={data.playstyle} onChange={(e) => setData({ ...data, playstyle: e.target.value })} className="input-field">
+            <option value="balanced">Un poco de todo (recomendado)</option>
+            <option value="tactical">Más combate</option>
+            <option value="narrative">Más historia y personajes</option>
+          </select>
+          <label className="field-label" htmlFor="cw-tone">¿Qué clima tiene?</label>
+          <select id="cw-tone" value={data.tone} onChange={(e) => setData({ ...data, tone: e.target.value })} className="input-field">
+            <option value="heroic">Heroico</option>
+            <option value="dark">Oscuro</option>
+            <option value="comedic">Cómico</option>
+          </select>
+        </Step>
+        {error && <p className="error-text" role="alert">{error}</p>}
         <div className="wizard-buttons">
-          <button onClick={handleBack} disabled={step === 1 || saving} className="btn-secondary">
-            ← Atrás
-          </button>
-          {step < 4 ? (
-            <button onClick={handleNext} className="btn-primary">Siguiente →</button>
-          ) : (
-            <button onClick={handleFinish} disabled={saving} className="btn-primary">
-              {saving ? 'Creando...' : '¡Empezar!'}
-            </button>
-          )}
+          <button type="button" onClick={() => navigate('/')} disabled={saving} className="btn-secondary">Cancelar</button>
+          <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Creando…' : 'Crear la campaña'}</button>
         </div>
-      </div>
-
-      <Guidebook context="campaign_setup" step={step} />
+      </form>
     </div>
   );
 };

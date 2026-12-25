@@ -56,9 +56,9 @@ export const ModuleLibrary = () => {
       </button>
 
       <header className="module-library-header">
-        <h1>Biblioteca de módulos</h1>
+        <h1>Historias listas</h1>
         <p>
-          Una campaña completa de nivel 1 a 4 en tres aventuras enlazadas. Cada módulo incluye texto para leer en voz alta,
+          Una campaña completa de nivel 1 a 4 en tres aventuras enlazadas. Cada aventura incluye texto para leer en voz alta,
           notas de DM, mapas tácticos con niebla de guerra, documentos para entregar a los jugadores, pruebas con dados,
           PNJ con indicaciones de voz y varios finales.
         </p>

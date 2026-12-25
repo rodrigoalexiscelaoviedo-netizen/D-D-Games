@@ -6,7 +6,7 @@ import './campaign-wiki.css';
 type Tab = 'lore' | 'inventory' | 'notes';
 
 const TAB_INFO: Record<Tab, { title: string; hint: string }> = {
-  lore: { title: 'Personajes y lore', hint: 'Lo que el grupo sabe de la gente y la historia del mundo.' },
+  lore: { title: 'Personajes y lugares', hint: 'Lo que el grupo sabe de la gente y la historia del mundo.' },
   inventory: { title: 'Objetos del grupo', hint: 'Lo que el grupo tiene en común: cofres, botines y objetos mágicos.' },
   notes: { title: 'Notas', hint: 'Apuntes libres de la campaña.' },
 };

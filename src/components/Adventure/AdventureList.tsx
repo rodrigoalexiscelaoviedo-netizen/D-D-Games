@@ -145,7 +145,7 @@ export const AdventureList = () => {
 
       <div className="module-library-cta">
         <div>
-          <strong>📚 Biblioteca de módulos</strong>
+          <strong>Historias listas</strong>
           <p>Campaña lista para jugar: 3 aventuras con mapas, documentos y finales múltiples.</p>
         </div>
         <button className="btn-primary" onClick={() => navigate(`/campaign/${campaignId}/modules`)}>
@@ -160,7 +160,7 @@ export const AdventureList = () => {
           <section className="adventures-section">
             <h2>Aventuras disponibles</h2>
             {adventures.length === 0 ? (
-              <p className="empty-state">No hay aventuras cargadas aún. Instala una desde la biblioteca de módulos.</p>
+              <p className="empty-state">No hay aventuras cargadas aún. Sumá una desde “Historias listas”.</p>
             ) : (
               <div className="adventures-grid">
                 {adventures.map((adv) => (

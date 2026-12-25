@@ -15,6 +15,7 @@ import { audioManager } from '../../lib/audio';
 import { SoundToggle } from '../UI/SoundToggle';
 import { useAuth } from '../../hooks/useAuth';
 import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, scaledSpellProfile, canUpcast, type CatalogSpell } from '../../lib/spell-catalog';
+import { attacksPerAction, superiorityDieFor, weaponSwing } from '../../lib/weapon-attack';
 import type { SpellEntry } from '../../lib/types';
 import { supports3D } from '../../world3d/settings';
 
@@ -78,7 +79,6 @@ type PickingFor = 'attack' | 'ability' | 'spell' | null;
 
 // Maestro de batalla (5e): cantidad y tamaño de los dados de superioridad según el nivel.
 const superiorityMaxFor = (level: number): number => (level >= 15 ? 6 : level >= 7 ? 5 : 4);
-const superiorityDieFor = (level: number): number => (level >= 18 ? 12 : level >= 10 ? 10 : 8);
 
 /** Resumen de lo que se ve: si cambia, hay que volver a leer el combate. */
 const signature = (c: any, list: any[]): string =>
@@ -376,12 +376,16 @@ export const CombatScreen = () => {
     }, 1800);
   };
 
+  // Solo cambia el estado si corresponde (caer, morir, esquivar): no se pierde una esquiva activa.
+  const saveHit = async (h: { id: string; hp: number; status?: string }) => {
+    const patch: { hp_current: number; status?: string } = { hp_current: h.hp };
+    if (h.status !== undefined) patch.status = h.status;
+    await supabase.from('combat_participants').update(patch).eq('id', h.id);
+  };
+
   const commitTurn = async (opts: { newLog: string[]; targetId?: string; newTargetHp?: number; targetStatus?: string }) => {
     if (opts.targetId != null && opts.newTargetHp != null) {
-      // Solo cambia el estado si corresponde (caer, morir, esquivar): no se pierde una esquiva activa.
-      const patch: { hp_current: number; status?: string } = { hp_current: opts.newTargetHp };
-      if (opts.targetStatus !== undefined) patch.status = opts.targetStatus;
-      await supabase.from('combat_participants').update(patch).eq('id', opts.targetId);
+      await saveHit({ id: opts.targetId, hp: opts.newTargetHp, status: opts.targetStatus });
     }
 
     const { data: fresh } = await supabase
@@ -490,91 +494,62 @@ export const CombatScreen = () => {
     setPickingTarget(null);
     setManeuverNext(false);
 
-    const weapon = current.is_player ? weaponDiceOf(current.character_id) : null;
-    const dmgBonus = current.is_player ? abilityMod(shoots(current) ? current.dexterity ?? 10 : strMap[current.character_id]) : 0;
-    // Asesino (Pícaro): en la primera ronda ataca con ventaja (aproximación: no sabemos quién actuó antes).
-    const assassinEdge =
-      current.is_player && subclassMap[current.character_id] === 'Asesino' && (combat?.round ?? 1) === 1;
-    const dodging = target.status === 'dodging';
-    const rollMode = dodging && !assassinEdge ? 'disadvantage' : assassinEdge && !dodging ? 'advantage' : 'normal';
-    // Juramento de Devoción (Paladín): el arma sagrada suma el modificador de Carisma al ataque (siempre activa).
-    const devotionBonus =
-      current.is_player && subclassMap[current.character_id] === 'Juramento de Devoción'
-        ? Math.max(1, abilityMod(chaMap[current.character_id] ?? 10))
-        : 0;
-    const result = resolveAttack(
-      (current.attack_bonus ?? 2) + devotionBonus,
-      effectiveAC(target),
-      weapon?.sides ?? current.damage_dice ?? 8,
-      dmgBonus,
-      rollMode,
-      // Campeón del Guerrero: crítico con 19 o 20.
-      current.is_player && subclassMap[current.character_id] === 'Campeón' ? 19 : 20
-    );
-    if (weapon && weapon.count > 1 && result.hit) {
-      // Varias tiradas de daño: se tiran todas (en crítico, el doble) y se suma el modificador.
-      const dice = weapon.count * (result.critical ? 2 : 1);
-      let dmg = 0;
-      for (let i = 0; i < dice; i++) dmg += roll(weapon.sides);
-      result.damage = Math.max(1, dmg + dmgBonus);
-    }
-    // Golpe de maniobra: gasta un dado de superioridad y lo suma al daño si acierta.
-    let maneuverNote = '';
+    const id = current.character_id;
+    const level = levelMap[id] ?? 1;
+    const weapon = weaponDiceOf(id) ?? { count: 1, sides: current.damage_dice ?? 8 };
+    const attacker = {
+      attackBonus: current.attack_bonus ?? 2,
+      dice: weapon,
+      damageBonus: abilityMod(shoots(current) ? current.dexterity ?? 10 : strMap[id]),
+      level,
+      subclass: subclassMap[id],
+      charisma: chaMap[id] ?? 10,
+    };
     const dice: number | null | undefined = (current as any).superiority_dice;
-    // Presa del cazador (Explorador, Cazador): +1d8 si el objetivo ya está herido (aproximación: sin límite por turno).
-    let preyNote = '';
-    if (current.is_player && subclassMap[current.character_id] === 'Cazador' && result.hit && target.hp_current < target.hp_max) {
-      const extra = roll(8);
-      result.damage += extra;
-      preyNote = ` Presa del cazador: +${extra} de daño.`;
-    }
+    const useManeuver = maneuver && typeof dice === 'number' && dice > 0;
+    if (useManeuver) await supabase.from('combat_participants').update({ superiority_dice: dice - 1 }).eq('id', current.id);
 
-    // Golpe divino (Dominio de la Guerra, nivel 8): daño radiante extra en cada golpe con arma.
-    let divineNote = '';
-    const clericLevel = levelMap[current.character_id] ?? 1;
-    if (current.is_player && subclassMap[current.character_id] === 'Dominio de la Guerra' && clericLevel >= 8 && result.hit) {
-      const diceCount = (clericLevel >= 14 ? 2 : 1) * (result.critical ? 2 : 1);
-      let extra = 0;
-      for (let i = 0; i < diceCount; i++) extra += roll(8);
-      result.damage += extra;
-      divineNote = ` Golpe divino: +${extra} de daño radiante.`;
-    }
-
-    // 5e: el dado se gasta al elegir la maniobra, acierte o no. Solo suma daño si el golpe acierta.
-    if (maneuver && typeof dice === 'number' && dice > 0) {
-      const die = superiorityDieFor(levelMap[current.character_id] ?? 3);
-      await supabase.from('combat_participants').update({ superiority_dice: dice - 1 }).eq('id', current.id);
-      if (result.hit) {
-        const bonusDamage = roll(die);
-        result.damage += bonusDamage;
-        maneuverNote = ` Golpe de maniobra: +${bonusDamage} de daño (d${die}).`;
-      } else {
-        maneuverNote = ' Golpe de maniobra: gastó un dado, pero no acertó.';
+    // Ataque adicional: desde nivel 5 algunas clases golpean más de una vez. Si el objetivo cae,
+    // los golpes que quedan van al siguiente enemigo que tenga al alcance sin moverse.
+    const swings = attacksPerAction(classMap[id], level);
+    const here = participants.find((p) => p.id === current.id) ?? current;
+    const from = reachFor(target, shoots(current)) === 'approach' ? stepToward(current, target, participants) : { x: here.pos_x, y: here.pos_y };
+    const spent = { prey: false, divine: false };
+    const lines: string[] = [];
+    const left = new Map<string, number>(aliveEnemies.map((e) => [e.id, e.hp_current]));
+    let foe = target;
+    let last: { id: string; hp: number; status?: string } | null = null;
+    for (let i = 0; i < swings; i++) {
+      const hpNow = left.get(foe.id) ?? foe.hp_current;
+      if (hpNow <= 0) {
+        const next = aliveEnemies.find((e) => (left.get(e.id) ?? 0) > 0 && (shoots(current) || distance({ pos_x: from.x, pos_y: from.y }, e) <= MELEE_REACH));
+        if (!next) break;
+        foe = next;
       }
+      const now = { ...foe, hp_current: left.get(foe.id) ?? foe.hp_current };
+      const ac = effectiveAC(foe);
+      const swing = weaponSwing(attacker, { ac, hp: now.hp_current, hpMax: foe.hp_max, dodging: foe.status === 'dodging' }, { round: combat?.round ?? 1, maneuver: useManeuver && i === 0, spent });
+      spent.prey ||= swing.prey;
+      spent.divine ||= swing.divine;
+      const outcome = targetOutcome(now, swing.result);
+      left.set(foe.id, outcome.hp);
+      lines.push(describeAttack(current.name, foe.name, ac, swing.result, outcome.hp) + swing.notes);
+      setLastRoll({
+        ...swing.result,
+        actorName: swings > 1 ? `${current.name} · golpe ${i + 1} de ${swings}` : current.name,
+        targetName: foe.name,
+        dice: `${weapon.count > 1 ? weapon.count : ''}d${weapon.sides}`,
+      });
+      setPhase('showing_roll');
+      if (swing.result.hit) addAnimation('damage', swing.result.damage, window.innerWidth / 2, window.innerHeight / 2);
+      else addAnimation('miss', undefined, window.innerWidth / 2, window.innerHeight / 2);
+      // Lo que no es el último golpe se guarda ya, por si el siguiente va a otro enemigo.
+      if (last) await saveHit(last);
+      last = { id: foe.id, hp: outcome.hp, status: outcome.status };
+      await new Promise((done) => setTimeout(done, i < swings - 1 ? 1700 : 2200));
     }
-
-    setLastRoll({
-      ...result,
-      actorName: current.name,
-      targetName: target.name,
-      dice: weapon ? `${weapon.count}d${weapon.sides}` : `d${current.damage_dice ?? 8}`,
-    });
-    setPhase('showing_roll');
-
-    const outcome = targetOutcome(target, result);
-    const newHp = outcome.hp;
-    const line = describeAttack(current.name, target.name, effectiveAC(target), result, newHp) + maneuverNote + divineNote + preyNote;
-
-    if (result.hit) {
-      addAnimation('damage', result.damage, window.innerWidth / 2, window.innerHeight / 2);
-    } else {
-      addAnimation('miss', undefined, window.innerWidth / 2, window.innerHeight / 2);
-    }
-
-    setTimeout(async () => {
-      await commitTurn({ newLog: [...log, line], targetId: target.id, newTargetHp: newHp, targetStatus: outcome.status });
-      setBusy(false);
-    }, 2200);
+    await commitTurn({ newLog: [...log, ...lines], targetId: last?.id, newTargetHp: last?.hp, targetStatus: last?.status });
+    setBusy(false);
   };
 
   const doDefend = async () => {
@@ -1288,7 +1263,7 @@ export const CombatScreen = () => {
               }`}
             >
               <p className="cs-roll-who">{lastRoll.actorName}</p>
-              <RollingDie key={`${lastRoll.actorName}-${log.length}`} value={lastRoll.d20} />
+              <RollingDie key={`${lastRoll.actorName}-${lastRoll.targetName}-${log.length}`} value={lastRoll.d20} />
               <p className="cs-roll-math">
                 {lastRoll.d20} {lastRoll.bonus >= 0 ? '+' : '−'} {Math.abs(lastRoll.bonus)} ={' '}
                 <strong>{lastRoll.total}</strong> contra la CA {lastRoll.targetAC}
@@ -1375,7 +1350,7 @@ export const CombatScreen = () => {
                   >
                     <span className="cs-action-title">Atacar</span>
                     <span className="cs-action-sub">
-                      Tirá un d20 y sumá {current?.attack_bonus ?? 2}. Si acierta, hace {weaponLabel(current)} de daño.
+                      Tirá un d20 y sumá {current?.attack_bonus ?? 2}. {attacksPerAction(classMap[current?.character_id], levelMap[current?.character_id] ?? 1) > 1 ? `Golpeás ${attacksPerAction(classMap[current?.character_id], levelMap[current?.character_id] ?? 1)} veces; cada acierto` : 'Si acierta,'} hace {weaponLabel(current)} de daño.
                     </span>
                   </button>
 

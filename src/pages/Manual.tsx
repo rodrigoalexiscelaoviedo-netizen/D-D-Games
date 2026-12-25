@@ -109,7 +109,7 @@ export const Manual = () => (
         moverte hasta 6 casillas y después elegir <strong>una acción</strong>:
       </p>
       <ul className="manual-actions">
-        <li><strong>Atacar:</strong> tirás d20 + bonificador. Si acierta, tirás el dado de daño del arma. Cuerpo a cuerpo necesitás estar al lado.</li>
+        <li><strong>Atacar:</strong> tirás d20 + bonificador. Si acierta, tirás el dado de daño del arma. Cuerpo a cuerpo necesitás estar al lado. Desde el nivel 5, Guerrero, Bárbaro, Paladín, Explorador y Monje golpean dos veces; el Guerrero llega a tres en el 11 y a cuatro en el 20.</li>
         <li><strong>Defenderse:</strong> hasta tu próximo turno, los ataques contra vos tienen desventaja.</li>
         <li><strong>Lanzar conjuro:</strong> usa un conjuro que elegiste en la ficha. Ver la sección de conjuros.</li>
         <li><strong>Habilidad de clase:</strong> la acción especial de tu clase (regla de la casa). Se usa una vez por combate.</li>
@@ -128,9 +128,9 @@ export const Manual = () => (
         Los conjuros vienen del SRD (la lista abierta de 5e). Sus nombres y descripciones están en inglés por ahora.
       </p>
       <ul>
-        <li><strong>Trucos (Truco):</strong> no gastan espacios.</li>
+        <li><strong>Trucos:</strong> no gastan espacios. Los de daño pegan más fuerte en los niveles 5, 11 y 17.</li>
         <li><strong>Conjuros de nivel 1 o más:</strong> gastan un espacio de su nivel cada vez que se lanzan. Los espacios
-          dependen del nivel del personaje y se recuperan con un descanso largo.</li>
+          dependen del nivel del personaje y se recuperan con un descanso largo. Si tenés espacios más altos, algunos se pueden lanzar “con más fuerza”.</li>
         <li><strong>Ataque:</strong> tira ataque de conjuro y daño.</li>
         <li><strong>Curación:</strong> recupera PV a quien lo lanza.</li>
         <li><strong>Narrado:</strong> el efecto lo narra el DM. Es el caso de conjuros que piden tirada de salvación.</li>

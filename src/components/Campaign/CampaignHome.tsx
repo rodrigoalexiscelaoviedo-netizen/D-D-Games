@@ -17,10 +17,10 @@ interface Campaign {
 }
 
 const PLAY_ITEMS = [
-  { key: 'adventures', icon: 'map', label: 'Aventuras', desc: 'Empezar o retomar una partida', tone: 'primary' },
-  { key: 'characters', icon: 'shield', label: 'Personajes', desc: 'Tu grupo, fichas y héroes listos', tone: '' },
-  { key: 'bestiary', icon: 'paw', label: 'Bestiario', desc: 'Criaturas del SRD con su ficha', tone: '' },
-  { key: 'wiki', icon: 'scroll', label: 'Notas', desc: 'Lore, personajes y pistas', tone: '' },
+  { key: 'adventures', icon: 'map', label: 'Jugar', desc: 'Empezar una aventura o seguir la que tienen', tone: 'primary' },
+  { key: 'characters', icon: 'shield', label: 'Personajes', desc: 'Los héroes del grupo: elegir uno listo o crear el tuyo', tone: '' },
+  { key: 'bestiary', icon: 'paw', label: 'Bestiario', desc: 'Los monstruos y qué puede hacer cada uno', tone: '' },
+  { key: 'wiki', icon: 'scroll', label: 'Notas', desc: 'Lo que van descubriendo: gente, lugares y pistas', tone: '' },
 ] as const;
 
 export const CampaignHome = () => {
@@ -81,7 +81,7 @@ export const CampaignHome = () => {
     return (
       <div className="ch-state">
         <p className="ch-error">{error || 'No se encontró la campaña'}</p>
-        <button className="ch-btn ch-btn-primary" onClick={() => navigate('/dashboard')}>Volver a mis campañas</button>
+        <button className="ch-btn ch-btn-primary" onClick={() => navigate('/dashboard')}>Volver al inicio</button>
       </div>
     );
   }
@@ -92,7 +92,7 @@ export const CampaignHome = () => {
     <div className="ch">
       <header className="ch-hero" style={{ backgroundImage: cover ? `url(${cover})` : undefined }}>
         <div className="ch-hero-inner">
-          <button className="ch-back" onClick={() => navigate('/dashboard')}>← Mis campañas</button>
+          <button className="ch-back" onClick={() => navigate('/dashboard')}>← Inicio</button>
           <p className="ch-eyebrow">{SYSTEM_LABEL[campaign.system] ?? campaign.system}</p>
           <h1>{campaign.name}</h1>
           <p className="ch-meta">
@@ -103,7 +103,7 @@ export const CampaignHome = () => {
 
       <main className="ch-main">
         <section>
-          <h2 className="ch-section">Mesa</h2>
+          <h2 className="ch-section">Para todo el grupo</h2>
           <div className="ch-grid">
             {PLAY_ITEMS.map((it) => (
               <button key={it.key} className={`ch-card ${it.tone}`} onClick={() => go(it.key)}>
@@ -117,22 +117,22 @@ export const CampaignHome = () => {
 
         {isOwner && (
           <section>
-            <h2 className="ch-section">Herramientas del director</h2>
+            <h2 className="ch-section">Para quien dirige</h2>
             <div className="ch-grid">
               <button className="ch-card" onClick={() => navigate(`/campaign/${campaignId}/dm-tools`)}>
                 <span className="ch-icon" aria-hidden="true"><GameIcon name="compass" /></span>
                 <span className="ch-card-label">Preparar sesión</span>
-                <span className="ch-card-desc">PNJ, mazmorras y notas de escena</span>
+                <span className="ch-card-desc">Inventar personajes, lugares y notas antes de jugar</span>
               </button>
               <button className="ch-card" onClick={() => navigate(`/campaign/${campaignId}/modules`)}>
                 <span className="ch-icon" aria-hidden="true"><GameIcon name="book" /></span>
-                <span className="ch-card-label">Biblioteca de módulos</span>
-                <span className="ch-card-desc">Aventuras listas para instalar</span>
+                <span className="ch-card-label">Historias listas</span>
+                <span className="ch-card-desc">Aventuras completas para sumar a esta campaña</span>
               </button>
               <button className="ch-card" onClick={() => navigate(`/campaign/${campaignId}/admin/adventures`)}>
                 <span className="ch-icon" aria-hidden="true"><GameIcon name="pencil" /></span>
                 <span className="ch-card-label">Editar aventuras</span>
-                <span className="ch-card-desc">Crear y cambiar escenas</span>
+                <span className="ch-card-desc">Cambiar o agregar escenas</span>
               </button>
             </div>
           </section>
@@ -141,8 +141,8 @@ export const CampaignHome = () => {
         {isOwner && (
           <section className="ch-danger">
             <div>
-              <h2 className="ch-section">Zona de peligro</h2>
-              <p className="ch-danger-text">Borrar la campaña elimina sus personajes y partidas. No se puede deshacer.</p>
+              <h2 className="ch-section">Borrar la campaña</h2>
+              <p className="ch-danger-text">Se borran también sus personajes y partidas. No se puede deshacer.</p>
             </div>
             <button className="ch-btn ch-btn-danger" onClick={handleDelete} disabled={deleting}>
               {deleting ? 'Borrando…' : 'Borrar campaña'}

@@ -15,7 +15,7 @@ export const ModulePreview = () => {
   const [asPlayer, setAsPlayer] = useState(false);
   const [flags, setFlags] = useState<Record<string, boolean>>({});
 
-  if (!mod) return <div className="page-pad">Módulo no encontrado.</div>;
+  if (!mod) return <div className="page-pad">No encontramos esa aventura.</div>;
   const scene = mod.scenes.find((s) => s.order === order) ?? mod.scenes[0];
   const toggle = (flag: string) => setFlags((f) => ({ ...f, [flag]: !f[flag] }));
 

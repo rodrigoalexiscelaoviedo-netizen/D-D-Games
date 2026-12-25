@@ -12,6 +12,8 @@ import { PlaythroughScreen } from '../components/Adventure/PlaythroughScreen';
 import { CharacterForm } from '../components/Character/CharacterForm';
 import { CharacterList } from '../components/Character/CharacterList';
 import { NPCGallery } from '../components/Campaign/NPCGallery';
+import { CampaignHome } from '../components/Campaign/CampaignHome';
+import { CampaignWizard } from '../components/Campaign/CampaignWizard';
 import { CombatScreen } from '../components/Combat/CombatScreen';
 
 type Row = Record<string, unknown>;
@@ -25,7 +27,7 @@ function seed(slug: string, sceneOrder: number) {
   const id = new Map(mod.scenes.map((s) => [s.key, `s-${s.order}`]));
   const heroes = PREMADE_HEROES.slice(0, 3);
   store({
-    campaigns: [{ id: 'c1', name: 'Mesa de prueba', user_id: 'u-dm' }],
+    campaigns: [{ id: 'c1', name: 'Mesa de prueba', user_id: 'u-dm', system: 'dnd5e', playstyle: 'balanced', tone: 'heroic' }],
     adventures: [{ id: 'a1', title: mod.title, origin: `module:${mod.slug}` }],
     scenes: mod.scenes.map((s) => ({ id: id.get(s.key), adventure_id: 'a1', scene_order: s.order, scene_type: s.type, title: s.title, dm_text: s.dmText, player_text: s.readAloud, encounter: s.encounter ? { bestiary_name: s.encounter.monster, count: s.encounter.count, note: s.encounter.note } : null })),
     scene_options: mod.scenes.flatMap((s) => s.options.map((o, i) => ({ id: `o-${s.order}-${i + 1}`, scene_id: id.get(s.key), option_order: i + 1, player_label: o.label, leads_to_scene_id: id.get((o as { to: string }).to) ?? null, sets_flag: (o as { setsFlag?: string }).setsFlag ?? null, requires_flag: (o as { requiresFlag?: string }).requiresFlag ?? null }))),
@@ -109,8 +111,8 @@ export const MockTable = () => {
     if (q.get('nueva') || !localStorage.getItem(KEY)) seed(q.get('modulo') ?? 'campanas-valdehierro', Number(q.get('escena') ?? 1));
     install(me);
     const c = load().combats.at(-1);
-    const page = { ficha: 'characters/new', personajes: 'characters', npcs: 'npcs' }[q.get('ver') ?? ''];
-    if (page) return `/campaign/c1/${page}`;
+    const page = { ficha: 'characters/new', personajes: 'characters', npcs: 'npcs', campana: '', nueva: 'nueva' }[q.get('ver') ?? ''];
+    if (page != null) return `/campaign/c1/${page}`;
     return q.get('ver') === 'combate' && c ? `/campaign/c1/combat/${c.id}` : '/campaign/c1/play/p1';
   });
   return (
@@ -121,6 +123,8 @@ export const MockTable = () => {
           <Route path="/campaign/:campaignId/combat/:combatId" element={<CombatScreen />} />
           <Route path="/campaign/:campaignId/characters" element={<CharacterList />} />
           <Route path="/campaign/:campaignId/characters/new" element={<CharacterForm />} />
+          <Route path="/campaign/:campaignId" element={<CampaignHome />} />
+          <Route path="/campaign/:campaignId/nueva" element={<CampaignWizard />} />
           <Route path="/campaign/:campaignId/npcs" element={<NPCGallery />} />
           <Route path="*" element={<p style={{ padding: 40 }}>Fuera de la mesa de prueba.</p>} />
         </Routes>
