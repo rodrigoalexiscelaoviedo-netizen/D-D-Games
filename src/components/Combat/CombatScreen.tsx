@@ -14,7 +14,7 @@ import './combat-screen.css';
 import { audioManager } from '../../lib/audio';
 import { SoundToggle } from '../UI/SoundToggle';
 import { useAuth } from '../../hooks/useAuth';
-import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, type CatalogSpell } from '../../lib/spell-catalog';
+import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, scaledSpellProfile, canUpcast, type CatalogSpell } from '../../lib/spell-catalog';
 import type { SpellEntry } from '../../lib/types';
 import { supports3D } from '../../world3d/settings';
 
@@ -106,6 +106,7 @@ export const CombatScreen = () => {
   const [chaMap, setChaMap] = useState<Record<string, number>>({});
   const [maneuverNext, setManeuverNext] = useState(false);
   const [pickedSpell, setPickedSpell] = useState<string | null>(null);
+  const [pickedSlot, setPickedSlot] = useState<number | null>(null);
   const [spellMenu, setSpellMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -682,10 +683,12 @@ export const CombatScreen = () => {
 
   // Lanzar un conjuro elegido en la ficha. Es la acción del turno (no usa la habilidad de clase).
   // Los trucos no gastan espacio; los conjuros de nivel sí gastan un espacio de ese nivel.
-  const doSpell = async (slug: string, target?: any) => {
+  const doSpell = async (slug: string, target?: any, slotLevel?: number) => {
     const spell = SPELL_CATALOG.find((s) => s.slug === slug);
     if (busy || !current || !current.character_id || !spell) return;
-    const profile = spellCombatProfile(spell);
+    // Espacio que se gasta: el propio del conjuro o uno más alto, si se eligió.
+    const slot = Math.max(spell.level, slotLevel ?? pickedSlot ?? spell.level);
+    const profile = scaledSpellProfile(spell, slot, levelMap[current.character_id] ?? 1);
     if ((profile.mode === 'attack' || profile.mode === 'save') && !target) return;
     setCloseError('');
     if (profile.mode === 'attack' && profile.ranged === false) {
@@ -695,13 +698,13 @@ export const CombatScreen = () => {
       if (!ok) return;
     }
 
-    const key = String(spell.level);
+    const key = String(slot);
     const slotsNow = spellSlotsMap[current.character_id] ?? {};
     if (spell.level > 0) {
       const left = slotsNow[key];
       if (typeof left !== 'number' || left <= 0) {
         setPickingTarget(null);
-        setCloseError(`No te quedan espacios de nivel ${spell.level} para ${spell.name}.`);
+        setCloseError(`No te quedan espacios de nivel ${slot} para ${spell.name}.`);
         return;
       }
     }
@@ -709,6 +712,7 @@ export const CombatScreen = () => {
     setBusy(true);
     setPickingTarget(null);
     setPickedSpell(null);
+    setPickedSlot(null);
     setSpellMenu(false);
 
     if (spell.level > 0) {
@@ -719,13 +723,13 @@ export const CombatScreen = () => {
       setSpellSlotsMap((m) => ({ ...m, [current.character_id]: next }));
     }
 
-    const castLine = `${current.name} lanza ${spell.name}`;
+    const castLine = `${current.name} lanza ${spell.name}${slot > spell.level ? ` con un espacio de nivel ${slot}` : ''}`;
 
     if (profile.mode === 'heal') {
       let healed = 0;
       for (let i = 0; i < profile.count; i++) healed += roll(profile.sides);
       // Dominio de la Vida (Clérigo): cada curación suma 2 + nivel del conjuro.
-      const lifeBonus = subclassMap[current.character_id] === 'Dominio de la Vida' && spell.level >= 1 ? 2 + spell.level : 0;
+      const lifeBonus = subclassMap[current.character_id] === 'Dominio de la Vida' && spell.level >= 1 ? 2 + slot : 0;
       healed = Math.max(1, healed + abilityMod(strMap[current.character_id]) + lifeBonus);
       const newHp = Math.min(current.hp_max, current.hp_current + healed);
       audioManager.playEffect('heal');
@@ -811,15 +815,16 @@ export const CombatScreen = () => {
   };
 
   // Al elegir un conjuro de ataque se pregunta a quién apuntar (si hay un solo enemigo, va directo).
-  const castSpell = (spell: CatalogSpell) => {
+  const castSpell = (spell: CatalogSpell, slot: number) => {
     const castMode = spellCombatProfile(spell).mode;
     if (castMode === 'attack' || castMode === 'save') {
-      if (aliveEnemies.length === 1) return doSpell(spell.slug, aliveEnemies[0]);
+      if (aliveEnemies.length === 1) return doSpell(spell.slug, aliveEnemies[0], slot);
       setPickedSpell(spell.slug);
+      setPickedSlot(slot);
       setSpellMenu(false);
       return setPickingTarget('spell');
     }
-    return doSpell(spell.slug);
+    return doSpell(spell.slug, undefined, slot);
   };
 
   const doFlee = async () => {
@@ -1426,21 +1431,39 @@ export const CombatScreen = () => {
                   {current?.character_id && spellMenu && (
                     <ul className="cs-spell-list" aria-label="Conjuros">
                       {spellsOf(current.character_id).map((s) => {
-                        const left = s.level > 0 ? spellSlotsMap[current.character_id]?.[String(s.level)] ?? 0 : null;
-                        const noSlot = left !== null && left <= 0;
+                        const slots = spellSlotsMap[current.character_id] ?? {};
+                        // Espacios con los que se puede lanzar: los de su nivel o más altos.
+                        const usable = s.level > 0 ? [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => n >= s.level && (slots[String(n)] ?? 0) > 0) : [0];
+                        const noSlot = usable.length === 0;
+                        const slot = usable[0] ?? s.level;
+                        const level = levelMap[current.character_id] ?? 1;
                         const mode = spellCombatProfile(s).mode;
+                        const dice = (n: number) => {
+                          const p = scaledSpellProfile(s, n, level);
+                          return p.mode === 'narrative' || !p.count ? '' : ` ${p.count}d${p.sides}`;
+                        };
                         const effect =
                           mode === 'attack' ? 'ataque' : mode === 'heal' ? 'cura' : mode === 'save' ? 'salvación' : 'narrado';
                         return (
                           <li key={s.slug}>
-                            <button className="cs-action" disabled={busy || noSlot} onClick={() => castSpell(s)}>
+                            <button className="cs-action" disabled={busy || noSlot} onClick={() => castSpell(s, slot)}>
                               <span className="cs-action-title">{s.name}</span>
                               <span className="cs-action-sub">
                                 {s.level === 0
-                                  ? `Truco · ${effect}`
-                                  : `Nivel ${s.level} · ${noSlot ? 'sin espacios' : `quedan ${left}`} · ${effect}`}
+                                  ? `Truco · ${effect}${dice(0)}`
+                                  : `Nivel ${s.level} · ${noSlot ? 'sin espacios' : `${slot > s.level ? `usa uno de nivel ${slot}, ` : ''}quedan ${slots[String(slot)]}`} · ${effect}${dice(slot)}`}
                               </span>
                             </button>
+                            {canUpcast(s) && usable.length > 1 && (
+                              <div className="cs-upcast" role="group" aria-label={`Lanzar ${s.name} con más fuerza`}>
+                                <span>Con más fuerza:</span>
+                                {usable.slice(1).map((n) => (
+                                  <button key={n} disabled={busy} onClick={() => castSpell(s, n)}>
+                                    Nivel {n} ·{dice(n)}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </li>
                         );
                       })}

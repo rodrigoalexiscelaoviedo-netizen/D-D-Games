@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { authError } from '../../lib/auth-errors';
 import { backTo } from '../../lib/back-to';
 
 export const Signup = () => {
@@ -32,7 +33,7 @@ export const Signup = () => {
       await auth.signup(email, password);
       navigate(backTo(search), { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
+      setError(authError(err, 'No se pudo crear la cuenta.'));
     } finally {
       setIsLoading(false);
     }

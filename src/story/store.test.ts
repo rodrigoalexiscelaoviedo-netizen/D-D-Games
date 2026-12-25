@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SAGA, chapterIntro, sagaEpilogue } from '../content/saga';
-import { current, targets } from './rules';
+import { cellDistance } from '../world3d/layout';
+import { targets } from './rules';
 import { findStory, sceneOf, useStory, visibleOptions } from './store';
 
 const id = SAGA.id;
@@ -85,6 +86,17 @@ describe('modo historia', () => {
     S().closeNarration(id); S().choose(id, 2);
     const c = save().combat!;
     expect(c).toBeTruthy();
-    if (current(c).side === 'hero' && !targets(c).length) { const far = c.fighters.find((f) => f.side === 'enemy')!; S().attack(id, far.id); expect(save().combat!.acted).toBe(false); }
+    // Turno de Lyra contra cada enemigo, con mucho y con ningún movimiento disponible.
+    for (const foe of c.fighters.filter((x) => x.side === 'enemy')) for (const move of [0, 6, 30]) {
+      const turn = c.fighters.findIndex((x) => x.id === 'lyra'), start = { ...c, turn, move, acted: false, result: null };
+      const ready = targets(start).some((x) => x.id === foe.id);
+      useStory.setState({ saves: { ...S().saves, [id]: { ...save(), combat: start } } });
+      S().attack(id, foe.id);
+      const after = save().combat!, lyra = after.fighters[turn];
+      if (after.acted) expect(cellDistance(lyra.cell, foe.cell)).toBeLessThanOrEqual(lyra.range);
+      else expect(lyra.cell).toEqual(start.fighters[turn].cell);
+      if (move === 0) expect(after.acted).toBe(ready);
+      if (move === 30) expect(after.acted).toBe(true);
+    }
   });
 });

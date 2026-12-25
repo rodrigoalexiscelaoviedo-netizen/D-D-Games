@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import { authError } from '../../lib/auth-errors';
 import { backTo } from '../../lib/back-to';
 
 export const Login = () => {
@@ -20,7 +21,7 @@ export const Login = () => {
       await auth.login(email, password);
       navigate(backTo(search), { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo entrar. Revisá el email y la contraseña.');
+      setError(authError(err, 'No se pudo entrar. Revisá el email y la contraseña.'));
     } finally {
       setIsLoading(false);
     }

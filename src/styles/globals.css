@@ -129,7 +129,7 @@ h1, h2, h3 {
 }
 
 .error-text {
-  color: var(--wine-bright);
+  color: #f0959f;
   margin-bottom: 1rem;
   font-size: 0.9rem;
 }
@@ -826,7 +826,7 @@ textarea.input-field {
 .setup-buttons { display: flex; gap: 0.8rem; margin-top: 0.5rem; }
 .setup-buttons button { flex: 1; }
 .hint { color: var(--ink-muted); font-size: 0.85rem; }
-.error-text { color: var(--wine-bright); font-size: 0.85rem; }
+.error-text { color: #f0959f; font-size: 0.85rem; }
 
 /* ===== WIKI ===== */
 .wiki-container { max-width: 900px; margin: 0 auto; padding: 1rem; }

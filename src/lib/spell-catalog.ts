@@ -157,8 +157,8 @@ const SAVE_ABILITY: Record<string, SaveAbility> = {
 
 /**
  * Interpreta un conjuro para el combate usando su descripción en inglés del SRD.
- * Es una aproximación: solo toma la primera expresión de dados y no maneja niveles superiores
- * ni efectos fuera del daño (esos quedan como 'narrative').
+ * Es una aproximación: solo toma la primera expresión de dados y no maneja efectos fuera
+ * del daño (esos quedan como 'narrative'). Los niveles superiores los suma scaledSpellProfile.
  */
 export function spellCombatProfile(spell: CatalogSpell): SpellCombatProfile {
   const m = /(\d+)d(\d+)/i.exec(spell.desc);
@@ -183,6 +183,37 @@ export function spellCombatProfile(spell: CatalogSpell): SpellCombatProfile {
     }
   }
   return { mode: 'narrative', count, sides, ranged };
+}
+
+/** Dados que se suman por cada tramo de espacio superior ("1d6 for each slot level above", "for every two slot levels"). */
+function upcastStep(spell: CatalogSpell, sides: number): { dice: number; every: number } | null {
+  const text = spell.higherLevel ?? '';
+  const m = /(\d+)d(\d+)[^.]*? for (each|every two)\b[^.]*\blevels?\b/i.exec(text);
+  if (spell.level < 1 || !m || Number(m[2]) !== sides) return null;
+  return { dice: Number(m[1]), every: /two/i.test(m[3]) ? 2 : 1 };
+}
+
+/** Si conviene gastar un espacio de nivel más alto: el conjuro hace más daño o cura más. */
+export function canUpcast(spell: CatalogSpell): boolean {
+  const p = spellCombatProfile(spell);
+  return p.mode !== 'narrative' && upcastStep(spell, p.sides) !== null;
+}
+
+/**
+ * Perfil con los dados que corresponden de verdad: los trucos crecen con el nivel del
+ * personaje (5, 11 y 17) y los demás conjuros con el nivel del espacio gastado.
+ */
+export function scaledSpellProfile(spell: CatalogSpell, slotLevel: number, characterLevel: number): SpellCombatProfile {
+  const p = spellCombatProfile(spell);
+  if (p.mode === 'narrative') return p;
+  if (spell.level === 0) {
+    if (!/damage increases by \d+d\d+ when you reach/i.test(spell.higherLevel ?? '')) return p;
+    const tier = characterLevel >= 17 ? 4 : characterLevel >= 11 ? 3 : characterLevel >= 5 ? 2 : 1;
+    return { ...p, count: p.count * tier };
+  }
+  const step = upcastStep(spell, p.sides);
+  if (!step || slotLevel <= spell.level) return p;
+  return { ...p, count: p.count + step.dice * Math.floor((slotLevel - spell.level) / step.every) };
 }
 
 /**

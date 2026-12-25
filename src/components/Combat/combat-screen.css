@@ -245,6 +245,10 @@
 
 /* Lista de conjuros en combate */
 .cs-spell-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.cs-upcast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.4rem 0 0.3rem 0.75rem; font-size: 0.9rem; }
+.cs-upcast button { min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--gold, #c9a24b); border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cs-upcast button:hover:not(:disabled) { background: rgba(201, 162, 75, 0.16); }
+.cs-upcast button:disabled { opacity: 0.5; cursor: default; }
 
 /* Guía de dados en combate */
 .cs-help { margin-bottom: 0.75rem; font-size: 0.92rem; }

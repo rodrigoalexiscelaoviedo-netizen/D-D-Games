@@ -180,7 +180,8 @@ export const PlayerSheet = ({ playthroughId }: { playthroughId: string }) => {
         <div className="ps-sheet-block">
           <h3>Espacios de conjuro</h3>
           <p className="ps-panel-note">
-            Nivel 1: {slots['1'] ?? 0} {slots['max1'] != null ? `de ${slots['max1']}` : ''}. Se recuperan con un descanso largo.
+            Nivel 1: {slots['1'] ?? 0}{slots['max1'] != null ? ` de ${slots['max1']}` : ''}.
+            {[2, 3, 4, 5, 6, 7, 8, 9].filter((n) => slots[String(n)] != null).map((n) => ` Nivel ${n}: ${slots[String(n)]}.`).join('')} Se recuperan con un descanso largo.
           </p>
         </div>
       )}

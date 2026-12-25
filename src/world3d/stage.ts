@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Place } from './places';
 import { CELL, type Cell, type Hotspot, type Layout, type Vec2, findPath, idx, toCell, toWorld, walkable } from './layout';
 import { type Actor, type Look, createActor } from './actors';
+import { type Held, createHeld } from './firstperson';
 import { type Quality, noise3 } from './assets';
 import { type World, buildWorld } from './world';
 import type { CameraMode } from './settings';
@@ -100,6 +101,8 @@ export class Stage {
   private fill = new THREE.HemisphereLight('#e8dcc8', '#8d8070', 0);
   private frames = { n: 0, t: 0, warm: 0 };
   private disposed = false;
+  private held: Held | null = null;
+  private heldLook = '';
   private readonly tmp = new THREE.Vector3();
   /** Aro a los pies: celeste los propios, rojo los enemigos. */
   private readonly feet: THREE.InstancedMesh;
@@ -237,6 +240,7 @@ export class Stage {
         this.when(wait, () => {
           a.yaw = Math.atan2(t.pos.x - a.pos.x, t.pos.z - a.pos.z);
           a.actor?.gesture('attack');
+          if (a === this.bodies.get(this.view?.focus ?? '')) this.held?.swing();
           const land = () => this.impact(t, e);
           const far = a.pos.distanceTo(t.pos) > CELL * 2.2;
           if (a.actor?.ranged || far) this.after(0.38, () => this.shoot(a, t, land)); else this.after(0.42, land);
@@ -315,7 +319,8 @@ export class Stage {
       const top = p.clone().setY(h), on = new THREE.Vector3(), d = Math.sqrt(ray.ray.distanceSqToSegment(p, top, on)), depth = on.distanceTo(ray.ray.origin);
       if (d < r && (!hit || depth < hit.d)) hit = { id, d: depth };
     };
-    for (const [id, b] of this.bodies) if (id !== v.focus || !v.explore) test(id, b.pos, b.actor?.height ?? 1.6, 0.5);
+    // En combate solo cuentan los enemigos: un compañero cerca de la cámara taparía las casillas.
+    for (const [id, b] of this.bodies) if (v.explore ? id !== v.focus : b.view.side === 'enemy' && b.view.pose !== 'dead') test(id, b.pos, b.actor?.height ?? 1.6, 0.5);
     for (const [id, m] of this.marks) test(id, m.group.position, m.base + 0.3, 0.6);
     const g = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     const found = hit as { id: string; d: number } | null;
@@ -363,6 +368,7 @@ export class Stage {
       b.actor.root.visible = !(v.camera === 'first' && b === lead && b.view.pose !== 'down' && b.view.pose !== 'dead');
     }
     this.moveCamera(lead, v, dt);
+    this.showHeld(lead, v, dt);
     if (this.photo) this.clearShot(); else if (lead && v.camera === 'third') this.clearView(lead, v);
     this.cutWall(lead, v);
     const f = lead?.pos ?? this.camLook;
@@ -545,6 +551,23 @@ export class Stage {
     if (Math.abs(cam.fov - want) > 0.1) { cam.fov += (want - cam.fov) * (this.snap ? 1 : Math.min(1, dt * 7)); cam.updateProjectionMatrix(); }
   }
 
+  /** Mano y arma propias: solo en primera persona y de pie. */
+  private showHeld(lead: Body | undefined, v: StageView, dt: number) {
+    const on = !!lead?.actor && !this.photo && v.camera === 'first' && !lead.actor.root.visible;
+    if (on && this.heldLook !== lead!.look) {
+      const look = this.heldLook = lead!.look;
+      this.held?.dispose(); this.held = null;
+      void createHeld(lead!.view.look).then((h) => {
+        if (!h) return;
+        if (this.disposed || this.heldLook !== look) { h.dispose(); return; }
+        this.held = h; h.group.visible = false; this.scene.add(h.group);
+      }).catch(() => undefined);
+    }
+    if (!this.held) return;
+    this.held.group.visible = on;
+    if (on) this.held.update(this.camera, dt, !v.frozen && (this.keys.size > 0 || Math.hypot(this.input.x, this.input.y) > 0.1 || lead!.path.length > 0));
+  }
+
   /** Cuánto se puede alejar la cámara antes de chocar con una pared. */
   private clear(from: THREE.Vector3, back: THREE.Vector3) {
     const n = 24, l = this.layout, tall = this.world!.tall, H = l.enclosed ? 3 : 99, m = 0.26;
@@ -621,6 +644,7 @@ export class Stage {
     this.disposed = true;
     for (const b of this.bodies.values()) { b.actor?.dispose(); b.label.remove(); }
     for (const m of this.marks.values()) m.label.remove();
+    this.held?.dispose();
     this.world?.dispose();
     this.tiles.removeFromParent(); this.tiles.dispose(); this.feet.removeFromParent(); this.feet.geometry.dispose(); (this.feet.material as THREE.Material).dispose(); this.feet.dispose(); this.ring.removeFromParent(); this.markers.removeFromParent(); this.fill.removeFromParent();
   }

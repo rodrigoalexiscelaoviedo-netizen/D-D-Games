@@ -133,7 +133,7 @@ function blade(length: number, width: number, curve = 0) {
   return g.translate(0, 0, -0.002);
 }
 
-async function makeWeapon(kind: WeaponKind): Promise<THREE.Object3D> {
+export async function makeWeapon(kind: WeaponKind): Promise<THREE.Object3D> {
   // Convención: la empuñadura queda en el origen y el arma sube por +Y.
   const g = new THREE.Group();
   const model = async (name: string, grip: number, scale = 1) => {
