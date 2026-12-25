@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -53,7 +54,7 @@ export const CampaignWiki = () => {
       const { data } = await supabase.from('campaign_lore').select('*').eq('campaign_id', campaignId);
       setLore(data || []);
     } catch (err) {
-      setError(`No se pudo guardar. ${err instanceof Error ? err.message : 'Probá de nuevo.'}`);
+      setError(`No se pudo guardar. ${friendlyError(err, 'Probá de nuevo.')}`);
     } finally {
       setSaving(false);
     }

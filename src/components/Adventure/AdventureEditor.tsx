@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -136,7 +137,7 @@ export const AdventureEditor = () => {
       setNotice('Aventura creada. Ahora agregá la primera escena.');
       openAdventure(newAdv[0]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
+      const message = friendlyError(err, 'Error desconocido');
       setError(`No se pudo crear la aventura. ${message}`);
     }
   };
@@ -167,7 +168,7 @@ export const AdventureEditor = () => {
       setError('');
       setNotice('Cambios guardados.');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
+      const message = friendlyError(err, 'Error desconocido');
       setError(`No se pudieron guardar los cambios. ${message}`);
     }
   };
@@ -197,7 +198,7 @@ export const AdventureEditor = () => {
       setSceneCounts({ ...sceneCounts, [selectedAdventure.id]: (sceneCounts[selectedAdventure.id] ?? 0) + 1 });
       startEditScene(newScene[0] as Scene);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
+      const message = friendlyError(err, 'Error desconocido');
       setError(`No se pudo agregar la escena. ${message}`);
     }
   };
@@ -251,7 +252,7 @@ export const AdventureEditor = () => {
       setError('');
       setNotice('Escena guardada.');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
+      const message = friendlyError(err, 'Error desconocido');
       setError(`No se pudo guardar la escena. ${message}`);
     }
   };

@@ -6,19 +6,11 @@ export const useAuth = () => {
   const store = useAuthStore();
 
   useEffect(() => {
-    const initAuth = async () => {
-      await useAuthStore.getState().checkAuth();
-
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-        useAuthStore.getState().setUser(session?.user || null);
-      });
-
-      return () => {
-        subscription?.unsubscribe();
-      };
-    };
-
-    initAuth();
+    void useAuthStore.getState().checkAuth();
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      useAuthStore.getState().setUser(session?.user || null);
+    });
+    return () => subscription?.unsubscribe();
   }, []);
 
   return store;

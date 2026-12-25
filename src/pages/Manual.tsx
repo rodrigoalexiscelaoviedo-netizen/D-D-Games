@@ -132,7 +132,7 @@ export const Manual = () => (
         <li><strong>Conjuros de nivel 1 o más:</strong> gastan un espacio de su nivel cada vez que se lanzan. Los espacios
           dependen del nivel del personaje y se recuperan con un descanso largo. Si tenés espacios más altos, algunos se pueden lanzar “con más fuerza”.</li>
         <li><strong>Ataque:</strong> tira ataque de conjuro y daño.</li>
-        <li><strong>Curación:</strong> recupera PV a quien lo lanza.</li>
+        <li><strong>Curación:</strong> elegís a quién curar. Si estaba caído, se levanta. Algunos curan a todo el grupo.</li>
         <li><strong>Narrado:</strong> el efecto lo narra el DM. Es el caso de conjuros que piden tirada de salvación.</li>
       </ul>
     </section>

@@ -1,5 +1,6 @@
 // Elegir cómo se juega y con qué héroes. Llega todo recomendado: se puede empezar con un clic.
 
+import { friendlyError } from '../lib/auth-errors';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { PREMADE_HEROES, type PremadeHero } from '../content/premade-heroes';
@@ -53,7 +54,7 @@ export const StartGame = () => {
     if (mode === 'online') {
       if (!user) { navigate(`/entrar?volver=${encodeURIComponent(`/jugar/${storyId}`)}`); return; }
       setBusy(true); setError('');
-      try { const t = await createTable(story, chosen, user.id); navigate(`/campaign/${t.campaignId}/play/${t.playthroughId}/lobby`); } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo crear la mesa.'); setBusy(false); }
+      try { const t = await createTable(story, chosen, user.id); navigate(`/campaign/${t.campaignId}/play/${t.playthroughId}/lobby`); } catch (e) { setError(friendlyError(e, 'No se pudo crear la mesa.')); setBusy(false); }
       return;
     }
     if (!mine.length) { setError('Marcá al menos un héroe para manejar vos.'); return; }

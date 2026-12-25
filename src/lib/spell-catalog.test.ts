@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { SPELL_CATALOG, canUpcast, scaledSpellProfile } from './spell-catalog';
+import { SPELL_CATALOG, canUpcast, fitsInTurn, isMassHeal, scaledSpellProfile } from './spell-catalog';
 
 const get = (slug: string) => SPELL_CATALOG.find((s) => s.slug === slug)!;
 const dice = (slug: string, slot: number, level = 1) => { const p = scaledSpellProfile(get(slug), slot, level); return `${p.count}d${p.sides}`; };
@@ -21,4 +21,10 @@ it('solo ofrece más fuerza cuando sirve', () => {
   expect(canUpcast(get('fireball'))).toBe(true);
   expect(canUpcast(get('fire-bolt'))).toBe(false);
   expect(canUpcast(get('shield'))).toBe(false);
+});
+
+it('reconoce qué cura, a cuántos, y qué no entra en un turno', () => {
+  expect(['cure-wounds', 'healing-word', 'color-spray', 'false-life'].map((s) => scaledSpellProfile(get(s), 1, 1).mode)).toEqual(['heal', 'heal', 'narrative', 'narrative']);
+  expect([isMassHeal(get('mass-healing-word')), isMassHeal(get('cure-wounds'))]).toEqual([true, false]);
+  expect([fitsInTurn(get('prayer-of-healing')), fitsInTurn(get('healing-word'))]).toEqual([false, true]);
 });

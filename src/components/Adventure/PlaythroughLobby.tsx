@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { portraitOf } from '../../lib/avatar-styles';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -107,7 +108,7 @@ export const PlaythroughLobby = () => {
         }))
       );
     } catch (err) {
-      if (!quiet) setError(err instanceof Error ? err.message : 'Error desconocido');
+      if (!quiet) setError(friendlyError(err, 'Error desconocido'));
     } finally {
       if (!quiet) setLoading(false);
     }
@@ -190,7 +191,7 @@ export const PlaythroughLobby = () => {
       setParticipants((prev) => [...prev, { ...(newPart[0] as Participant), character: null }]);
       setInviteEmail('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
+      setError(friendlyError(err, 'Error desconocido'));
     } finally {
       setBusy(false);
     }
@@ -226,7 +227,7 @@ export const PlaythroughLobby = () => {
       );
       setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error desconocido');
+      setError(friendlyError(err, 'Error desconocido'));
     } finally {
       setBusy(false);
     }

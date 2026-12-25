@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { portraitOf } from '../../lib/avatar-styles';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -14,65 +15,15 @@ import './combat-screen.css';
 import { audioManager } from '../../lib/audio';
 import { SoundToggle } from '../UI/SoundToggle';
 import { useAuth } from '../../hooks/useAuth';
-import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, scaledSpellProfile, canUpcast, type CatalogSpell } from '../../lib/spell-catalog';
+import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, scaledSpellProfile, canUpcast, isMassHeal, fitsInTurn, type CatalogSpell } from '../../lib/spell-catalog';
 import { attacksPerAction, superiorityDieFor, weaponSwing } from '../../lib/weapon-attack';
 import type { SpellEntry } from '../../lib/types';
+import { BOARD_H, BOARD_W, MELEE_REACH, MOVE_SPEED, chooseTarget, distance, occupiedAt, stepToward } from './board';
 import { supports3D } from '../../world3d/settings';
 
 const CombatWorld = lazy(() => import('./CombatWorld'));
 
 type Phase = 'awaiting_player' | 'awaiting_dm_continue' | 'showing_roll' | 'finished';
-
-// --- Mapa del combate (sql/015). Cuadrícula de 8 × 6. Distancia en casillas, diagonal = 1 (como en 5e). ---
-const BOARD_W = 8;
-const BOARD_H = 6;
-const MOVE_SPEED = 6; // casillas por turno
-const MELEE_REACH = 1; // cuerpo a cuerpo: estar al lado
-
-type Pos = { id?: string; pos_x?: number | null; pos_y?: number | null };
-
-const distance = (a: Pos, b: Pos): number =>
-  a.pos_x == null || a.pos_y == null || b.pos_x == null || b.pos_y == null
-    ? 99
-    : Math.max(Math.abs(a.pos_x - b.pos_x), Math.abs(a.pos_y - b.pos_y));
-
-const occupiedAt = (list: Array<Pos & { hp_current?: number; status?: string | null }>, x: number, y: number, exceptId?: string) =>
-  list.some(
-    (p) => p.id !== exceptId && p.pos_x === x && p.pos_y === y && ((p.hp_current ?? 0) > 0 || parseDyingLoose(p.status))
-  );
-
-const parseDyingLoose = (status?: string | null) => /^dying:/.test(status ?? '');
-
-const inBoard = (x: number, y: number) => x >= 0 && y >= 0 && x < BOARD_W && y < BOARD_H;
-
-// Da hasta MOVE_SPEED pasos hacia el objetivo, sin pisar a nadie, hasta quedar al alcance.
-const stepToward = (
-  from: Pos & { id: string },
-  to: Pos,
-  all: Array<Pos & { hp_current?: number; status?: string | null }>
-): { x: number; y: number } => {
-  let x = from.pos_x ?? 0;
-  let y = from.pos_y ?? 0;
-  for (let s = 0; s < MOVE_SPEED && distance({ pos_x: x, pos_y: y }, to) > MELEE_REACH; s++) {
-    const dx = Math.sign((to.pos_x ?? 0) - x);
-    const dy = Math.sign((to.pos_y ?? 0) - y);
-    const options: Array<[number, number]> = [
-      [x + dx, y + dy],
-      [x + dx, y],
-      [x, y + dy],
-    ];
-    const next = options.find(
-      ([cx, cy]) =>
-        (cx !== x || cy !== y) &&
-        inBoard(cx, cy) &&
-        !occupiedAt(all, cx, cy, from.id) &&
-        !(cx === to.pos_x && cy === to.pos_y)
-    );
-    if (!next) break;
-    [x, y] = next;
-  }
-  return { x, y };
-};
 
 // Ficha de cada participante: retrato si lo tiene; si no, inicial (y número del enemigo: "K2").
 type PickingFor = 'attack' | 'ability' | 'spell' | null;
@@ -335,6 +286,8 @@ export const CombatScreen = () => {
   }, [myTurnNow, turnKey]);
   // Quien ya cayó solo es blanco si no queda nadie de pie: así nadie pierde a su personaje por mala suerte.
   const aliveAllies = allies.filter((a) => canAct(a));
+  // A quién se puede curar: del grupo, herido o caído, pero no muerto.
+  const healable = allies.filter((a) => a.status !== 'dead' && !a.has_fled && a.hp_current < a.hp_max);
 
   const effectiveAC = (p: any) => (p?.armor_class ?? 10) + (p?.temp_ac_bonus ?? 0);
 
@@ -564,12 +517,20 @@ export const CombatScreen = () => {
     setBusy(false);
   };
 
+  /** Cura a alguien, lo levanta si estaba caído, y devuelve el texto para la crónica. */
+  const healOne = async (who: any, amount: number): Promise<string> => {
+    const hp = Math.min(who.hp_max, who.hp_current + amount);
+    const up = who.hp_current <= 0;
+    await saveHit({ id: who.id, hp, status: up ? 'ready' : undefined });
+    return `${who.name} recupera ${hp - who.hp_current} PV${up ? ' y se levanta' : ''} (${hp}/${who.hp_max}).`;
+  };
+
   const doAbility = async (target?: any) => {
     if (busy || !current) return;
     const ability = getAbility(classMap[current.character_id]);
     setCloseError('');
     setBusy(true);
-    if (target && ability.kind === 'attack' && !(await closeIn(target, !!ability.ranged))) return setBusy(false);
+    if (target && ability.kind !== 'buff' && !(await closeIn(target, !!ability.ranged))) return setBusy(false);
     setPickingTarget(null);
 
     // Lanzadores: gastan un espacio de nivel 1 si la ficha lo tiene cargado.
@@ -587,15 +548,9 @@ export const CombatScreen = () => {
       const lifeBonus = subclassMap[current.character_id] === 'Dominio de la Vida' ? 3 : 0;
       const healed = roll(ability.healDice ?? 8) + 2 + lifeBonus;
       audioManager.playEffect('heal');
-      const newHp = Math.min(current.hp_max, current.hp_current + healed);
       addAnimation('heal', healed, window.innerWidth / 2, window.innerHeight / 2);
-      await supabase
-        .from('combat_participants')
-        .update({ hp_current: newHp, ability_used: true })
-        .eq('id', current.id);
-      await commitTurn({
-        newLog: [...log, `${current.name} usa ${ability.name} · recupera ${healed} PV (${newHp}/${current.hp_max})`],
-      });
+      await supabase.from('combat_participants').update({ ability_used: true }).eq('id', current.id);
+      await commitTurn({ newLog: [...log, `${current.name} usa ${ability.name}. ${await healOne(target ?? current, healed)}`] });
       setBusy(false);
       return;
     }
@@ -666,7 +621,7 @@ export const CombatScreen = () => {
     const profile = scaledSpellProfile(spell, slot, levelMap[current.character_id] ?? 1);
     if ((profile.mode === 'attack' || profile.mode === 'save') && !target) return;
     setCloseError('');
-    if (profile.mode === 'attack' && profile.ranged === false) {
+    if ((profile.mode === 'attack' || (profile.mode === 'heal' && target)) && profile.ranged === false) {
       setBusy(true);
       const ok = await closeIn(target, false);
       setBusy(false);
@@ -706,13 +661,11 @@ export const CombatScreen = () => {
       // Dominio de la Vida (Clérigo): cada curación suma 2 + nivel del conjuro.
       const lifeBonus = subclassMap[current.character_id] === 'Dominio de la Vida' && spell.level >= 1 ? 2 + slot : 0;
       healed = Math.max(1, healed + abilityMod(strMap[current.character_id]) + lifeBonus);
-      const newHp = Math.min(current.hp_max, current.hp_current + healed);
       audioManager.playEffect('heal');
       addAnimation('heal', healed, window.innerWidth / 2, window.innerHeight / 2);
-      await supabase.from('combat_participants').update({ hp_current: newHp }).eq('id', current.id);
-      await commitTurn({
-        newLog: [...log, `${castLine} · recupera ${healed} PV (${newHp}/${current.hp_max})`],
-      });
+      const parts: string[] = [];
+      for (const who of isMassHeal(spell) ? healable.slice(0, 6) : [target ?? current]) parts.push(await healOne(who, healed));
+      await commitTurn({ newLog: [...log, `${castLine}. ${parts.join(' ')}`] });
       setBusy(false);
       return;
     }
@@ -792,8 +745,13 @@ export const CombatScreen = () => {
   // Al elegir un conjuro de ataque se pregunta a quién apuntar (si hay un solo enemigo, va directo).
   const castSpell = (spell: CatalogSpell, slot: number) => {
     const castMode = spellCombatProfile(spell).mode;
-    if (castMode === 'attack' || castMode === 'save') {
-      if (aliveEnemies.length === 1) return doSpell(spell.slug, aliveEnemies[0], slot);
+    setCloseError('');
+    if (castMode === 'heal') {
+      if (!healable.length) return setCloseError('Todo el grupo tiene la vida completa.');
+      if (isMassHeal(spell)) return doSpell(spell.slug, undefined, slot);
+    }
+    if (castMode === 'attack' || castMode === 'save' || castMode === 'heal') {
+      if (castMode !== 'heal' && aliveEnemies.length === 1) return doSpell(spell.slug, aliveEnemies[0], slot);
       setPickedSpell(spell.slug);
       setPickedSlot(slot);
       setSpellMenu(false);
@@ -905,9 +863,7 @@ export const CombatScreen = () => {
     if (busy || !current || current.is_player) return;
     setBusy(true);
 
-    const standing = aliveAllies.filter((a) => a.hp_current > 0);
-    const pool = standing.length ? standing : aliveAllies;
-    const target = pool[Math.floor(Math.random() * pool.length)];
+    const target = chooseTarget(current, aliveAllies, participants);
     if (!target) {
       setBusy(false);
       return;
@@ -973,7 +929,7 @@ export const CombatScreen = () => {
         navigate(`/campaign/${campaignId}`);
       }
     } catch (err) {
-      setCloseError(err instanceof Error ? err.message : 'No se pudo cerrar el combate.');
+      setCloseError(friendlyError(err, 'No se pudo cerrar el combate.'));
     } finally {
       setClosing(false);
     }
@@ -1054,6 +1010,11 @@ export const CombatScreen = () => {
       : pickingTarget === 'ability'
         ? !!getAbility(classMap[current.character_id]).ranged
         : shoots(current);
+  // Lo que se elige ahora: a quién curar o a quién atacar.
+  const healing =
+    (pickingTarget === 'ability' && getAbility(classMap[current?.character_id]).kind === 'heal') ||
+    (pickingTarget === 'spell' && !!pickedSpell && SPELL_CATALOG.some((s) => s.slug === pickedSpell && spellCombatProfile(s).mode === 'heal'));
+  const choices = healing ? healable : aliveEnemies;
   const canMoveNow = canActNow && phase === 'awaiting_player' && !hasMovedThisTurn && !!current && !pickingTarget;
   const renderBoard = () => (
     <div className="cs-board" role="grid" aria-label="Mapa del combate" ref={boardRef}>
@@ -1133,9 +1094,9 @@ export const CombatScreen = () => {
           viewerId={isDirector ? undefined : participants.find((p) => p.character_id && p.character_id === myCharacterId)?.id}
           roll={phase === 'showing_roll' ? lastRoll : null}
           canMove={(x, y) => canMoveNow && !!current && !occupiedAt(participants, x, y, current.id) && distance(current, { pos_x: x, pos_y: y }) > 0 && distance(current, { pos_x: x, pos_y: y }) <= MOVE_SPEED}
-          targets={canActNow && phase === 'awaiting_player' ? aliveEnemies.filter((e) => reachFor(e, pickingTarget ? pickRanged : shoots(current)) !== 'far').map((e) => e.id) : []}
+          targets={canActNow && phase === 'awaiting_player' ? choices.filter((e) => reachFor(e, pickingTarget ? pickRanged : shoots(current)) !== 'far').map((e) => e.id) : []}
           onMove={moveTo}
-          onTarget={(id) => { const e = aliveEnemies.find((x) => x.id === id); if (e) void aim(e); }}
+          onTarget={(id) => { const e = choices.find((x) => x.id === id); if (e) void aim(e); }}
         />
       </Suspense>
       <p className="cs-hint cs-board-legend">
@@ -1378,6 +1339,7 @@ export const CombatScreen = () => {
                     className="cs-action"
                     disabled={busy || abilitySpent || noSpellSlots}
                     onClick={() => {
+                      if (ability.kind === 'heal') return healable.length ? setPickingTarget('ability') : setCloseError('Todo el grupo tiene la vida completa.');
                       if (ability.kind !== 'attack') return doAbility();
                       return aliveEnemies.length === 1 ? doAbility(aliveEnemies[0]) : setPickingTarget('ability');
                     }}
@@ -1421,15 +1383,17 @@ export const CombatScreen = () => {
                           mode === 'attack' ? 'ataque' : mode === 'heal' ? 'cura' : mode === 'save' ? 'salvación' : 'narrado';
                         return (
                           <li key={s.slug}>
-                            <button className="cs-action" disabled={busy || noSlot} onClick={() => castSpell(s, slot)}>
+                            <button className="cs-action" disabled={busy || noSlot || !fitsInTurn(s)} onClick={() => castSpell(s, slot)}>
                               <span className="cs-action-title">{s.name}</span>
                               <span className="cs-action-sub">
-                                {s.level === 0
+                                {!fitsInTurn(s)
+                                  ? 'Tarda más que un turno: se lanza fuera del combate.'
+                                  : s.level === 0
                                   ? `Truco · ${effect}${dice(0)}`
                                   : `Nivel ${s.level} · ${noSlot ? 'sin espacios' : `${slot > s.level ? `usa uno de nivel ${slot}, ` : ''}quedan ${slots[String(slot)]}`} · ${effect}${dice(slot)}`}
                               </span>
                             </button>
-                            {canUpcast(s) && usable.length > 1 && (
+                            {canUpcast(s) && fitsInTurn(s) && usable.length > 1 && (
                               <div className="cs-upcast" role="group" aria-label={`Lanzar ${s.name} con más fuerza`}>
                                 <span>Con más fuerza:</span>
                                 {usable.slice(1).map((n) => (
@@ -1466,8 +1430,8 @@ export const CombatScreen = () => {
 
           {phase === 'awaiting_player' && pickingTarget && (
             <div className="cs-pick">
-              <p className="cs-pick-title">¿A quién apuntás?</p>
-              {[...aliveEnemies].sort((a, b) => distance(current ?? a, a) - distance(current ?? b, b)).map((e) => {
+              <p className="cs-pick-title">{healing ? '¿A quién curás?' : '¿A quién apuntás?'}</p>
+              {[...choices].sort((a, b) => distance(current ?? a, a) - distance(current ?? b, b)).map((e) => {
                 const reach = reachFor(e, pickRanged);
                 return (
                 <button
@@ -1484,8 +1448,8 @@ export const CombatScreen = () => {
                 >
                   <span className="cs-action-title">{e.name}</span>
                   <span className="cs-action-sub">
-                    {e.hp_current}/{e.hp_max} PV · CA {effectiveAC(e)}
-                    {reach === 'approach' ? ' · te acercás y atacás' : reach === 'far' ? ' · este turno no llegás' : ''}
+                    {e.hp_current}/{e.hp_max} PV{healing ? (e.hp_current <= 0 ? ' · caído, se levanta' : '') : ` · CA ${effectiveAC(e)}`}
+                    {reach === 'approach' ? (healing ? ' · te acercás y curás' : ' · te acercás y atacás') : reach === 'far' ? ' · este turno no llegás' : ''}
                   </span>
                 </button>
                 );

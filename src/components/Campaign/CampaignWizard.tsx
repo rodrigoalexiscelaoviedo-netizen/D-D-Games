@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -41,7 +42,7 @@ export const CampaignWizard = () => {
       if (dbError) throw dbError;
       navigate(`/campaign/${campaign.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo crear la campaña');
+      setError(friendlyError(err, 'No se pudo crear la campaña'));
     } finally {
       setSaving(false);
     }

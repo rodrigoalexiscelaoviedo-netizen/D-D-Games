@@ -217,7 +217,7 @@ export const CLASS_ABILITIES: Record<string, ClassAbility> = {
   'Hechicero': { name: 'Rayo de fuego', kind: 'attack', ranged: true, damageDice: 10, bonusToHit: 4, description: 'Magia innata' },
   'Brujo': { name: 'Descarga arcana', kind: 'attack', ranged: true, damageDice: 10, bonusToHit: 4, description: 'Poder del pacto' },
   'Artificiero': { name: 'Artefacto', kind: 'attack', ranged: true, damageDice: 8, bonusToHit: 3, description: 'Invento explosivo' },
-  'Clérigo': { name: 'Curar heridas', kind: 'heal', healDice: 8, description: 'Recupera PV propios' },
+  'Clérigo': { name: 'Curar heridas', kind: 'heal', healDice: 8, description: 'Cura a alguien del grupo, o a vos' },
   'Bardo': { name: 'Inspiración', kind: 'buff', acBonus: 3, description: '+3 CA hasta su próximo turno' },
 };
 

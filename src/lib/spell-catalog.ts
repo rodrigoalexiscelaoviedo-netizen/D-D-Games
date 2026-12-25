@@ -129,7 +129,7 @@ export type SaveAbility = 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha';
 
 export interface SpellCombatProfile {
   /**
-   * attack: tirada de ataque y daño. heal: cura a quien lanza.
+   * attack: tirada de ataque y daño. heal: cura a alguien del grupo.
    * save: el objetivo tira salvación contra la CD del lanzador; daño completo si falla.
    * narrative: sin cálculo automático.
    */
@@ -171,7 +171,7 @@ export function spellCombatProfile(spell: CatalogSpell): SpellCombatProfile {
   if (hasDice && /spell attack/i.test(spell.desc) && /damage/i.test(spell.desc)) {
     return { mode: 'attack', count, sides, ranged };
   }
-  if (hasDice && !usesSave && !/damage/i.test(spell.desc) && /regains?|hit points/i.test(spell.desc)) {
+  if (hasDice && !usesSave && !/damage/i.test(spell.desc) && /regains?\b[^.]*hit points/i.test(spell.desc)) {
     return { mode: 'heal', count, sides, ranged };
   }
   if (hasDice && usesSave && /damage/i.test(spell.desc)) {
@@ -184,6 +184,12 @@ export function spellCombatProfile(spell: CatalogSpell): SpellCombatProfile {
   }
   return { mode: 'narrative', count, sides, ranged };
 }
+
+/** Cura a varios a la vez ("up to six creatures"). */
+export const isMassHeal = (spell: CatalogSpell): boolean => spellCombatProfile(spell).mode === 'heal' && /up to six creatures/i.test(spell.desc);
+
+/** Se puede lanzar en un turno; los que tardan minutos u horas quedan para fuera del combate. */
+export const fitsInTurn = (spell: CatalogSpell): boolean => !/minute|hour/i.test(spell.castingTime);
 
 /** Dados que se suman por cada tramo de espacio superior ("1d6 for each slot level above", "for every two slot levels"). */
 function upcastStep(spell: CatalogSpell, sides: number): { dice: number; every: number } | null {

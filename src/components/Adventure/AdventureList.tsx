@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -121,7 +122,7 @@ export const AdventureList = () => {
 
       navigate(`/campaign/${campaignId}/play/${playthroughId}/lobby`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message = friendlyError(error, 'Error desconocido');
       alert(`Error al iniciar aventura: ${message}`);
     } finally {
       setCreatingPlaythrough(false);

@@ -20,8 +20,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const { data } = await supabase.auth.getSession();
       set({ user: data.session?.user || null, loading: false });
-    } finally {
-      set({ loading: false });
+    } catch {
+      // Sin conexión no hay sesión que recuperar: se sigue como visitante.
+      set({ user: null, loading: false });
     }
   },
 

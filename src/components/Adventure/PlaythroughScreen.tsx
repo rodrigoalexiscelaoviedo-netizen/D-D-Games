@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -575,7 +576,7 @@ export const PlaythroughScreen = () => {
 
       navigate(`/campaign/${campaignId}/combat/${combat.id}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message = friendlyError(error, 'Error desconocido');
       setNotice(`No se pudo iniciar el combate. ${message}`);
       setLoading(false);
     }
@@ -639,7 +640,7 @@ export const PlaythroughScreen = () => {
         setOptionsLoaded(true);
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message = friendlyError(error, 'Error desconocido');
       setNotice(`No se pudo cerrar el combate. ${message}`);
     } finally {
       setLoading(false);
@@ -680,7 +681,7 @@ export const PlaythroughScreen = () => {
         current_scene_id: scene.id,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error desconocido';
+      const message = friendlyError(error, 'Error desconocido');
       setNotice(`No se pudo cancelar el combate. ${message}`);
     } finally {
       setLoading(false);

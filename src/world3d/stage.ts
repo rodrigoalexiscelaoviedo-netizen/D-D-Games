@@ -197,11 +197,11 @@ export class Stage {
   }
 
   private setTiles(v: StageView) {
-    const M = new THREE.Matrix4(), green = new THREE.Color('#6fc7ff'), red = new THREE.Color('#ff5a48');
+    const M = new THREE.Matrix4(), green = new THREE.Color('#6fc7ff'), red = new THREE.Color('#ff5a48'), heal = new THREE.Color('#7be08a');
     let n = 0;
     const put = (c: Cell, col: THREE.Color) => { if (n >= 400) return; const w = toWorld(c); this.tiles.setMatrixAt(n, M.makeTranslation(w.x, 0.1, w.z)); this.tiles.setColorAt(n++, col); };
     v.reach.forEach((c) => put(c, green));
-    v.targets.forEach((id) => { const a = v.actors.find((x) => x.id === id); if (a) put(a.cell, red); });
+    v.targets.forEach((id) => { const a = v.actors.find((x) => x.id === id); if (a) put(a.cell, a.side === 'enemy' ? red : heal); });
     this.tiles.count = n; this.tiles.instanceMatrix.needsUpdate = true;
     if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true;
   }
@@ -319,8 +319,8 @@ export class Stage {
       const top = p.clone().setY(h), on = new THREE.Vector3(), d = Math.sqrt(ray.ray.distanceSqToSegment(p, top, on)), depth = on.distanceTo(ray.ray.origin);
       if (d < r && (!hit || depth < hit.d)) hit = { id, d: depth };
     };
-    // En combate solo cuentan los enemigos: un compañero cerca de la cámara taparía las casillas.
-    for (const [id, b] of this.bodies) if (v.explore ? id !== v.focus : b.view.side === 'enemy' && b.view.pose !== 'dead') test(id, b.pos, b.actor?.height ?? 1.6, 0.5);
+    // En combate solo cuentan los enemigos y a quien se puede elegir: otro compañero cerca de la cámara taparía las casillas.
+    for (const [id, b] of this.bodies) if (id !== v.focus && (v.explore || v.targets.includes(id) || b.view.side === 'enemy' && b.view.pose !== 'dead')) test(id, b.pos, b.actor?.height ?? 1.6, 0.5);
     for (const [id, m] of this.marks) test(id, m.group.position, m.base + 0.3, 0.6);
     const g = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     const found = hit as { id: string; d: number } | null;

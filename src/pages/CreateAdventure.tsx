@@ -1,5 +1,6 @@
 // Crear una aventura: con IA a partir de una idea, contestando unas preguntas, o desde cero.
 
+import { friendlyError } from '../lib/auth-errors';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -57,7 +58,7 @@ export const CreateAdventure = () => {
       if (!r?.ok || !body?.draft) { setError(ERRORS[body?.error ?? ''] ?? FAILED); return; }
       const m = toModule(body.draft, level);
       keepOwn(m); navigate(`/crear/${m.slug}`);
-    } catch (e) { setError(e instanceof Error ? e.message : FAILED); } finally { setBusy(false); }
+    } catch (e) { setError(friendlyError(e, FAILED)); } finally { setBusy(false); }
   };
   const go = (e: React.FormEvent) => {
     e.preventDefault();

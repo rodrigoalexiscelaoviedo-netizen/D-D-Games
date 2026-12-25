@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { chapterIntro, sagaEpilogue, type ChapterRecord } from '../../content/saga';
@@ -95,7 +96,7 @@ export const FinalAdventureScreen = ({
     if (!module || !nextModule || !user) return;
     setOpening(true); setError(null);
     try { const id = await openNextChapter({ id: playthrough.id, campaign_id: playthrough.campaign_id, flags: (playthrough.flags ?? {}) as Record<string, unknown> }, module, nextModule, ending, user.id); navigate(`/campaign/${playthrough.campaign_id}/play/${id}`); }
-    catch (e) { setError(e instanceof Error ? e.message : 'No se pudo abrir el capítulo siguiente.'); setOpening(false); }
+    catch (e) { setError(friendlyError(e, 'No se pudo abrir el capítulo siguiente.')); setOpening(false); }
   };
   const [log, setLog] = useState<LogEntry[]>([]);
   const [logLoading, setLogLoading] = useState(true);
@@ -133,7 +134,7 @@ export const FinalAdventureScreen = ({
       setShowConfirm(false);
       await onGoToPreviousScene();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error desconocido';
+      const message = friendlyError(err, 'Error desconocido');
       setShowConfirm(false);
       setError(`No se pudo volver atrás. ${message}`);
     }

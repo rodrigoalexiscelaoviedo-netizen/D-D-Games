@@ -1,3 +1,4 @@
+import { friendlyError } from '../../lib/auth-errors';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -45,7 +46,7 @@ export const CampaignHome = () => {
       if (!data) throw new Error('No se encontró la campaña');
       setCampaign(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo cargar la campaña');
+      setError(friendlyError(err, 'No se pudo cargar la campaña'));
     } finally {
       setLoading(false);
     }
@@ -59,7 +60,7 @@ export const CampaignHome = () => {
       if (delErr) throw delErr;
       navigate('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo borrar la campaña');
+      setError(friendlyError(err, 'No se pudo borrar la campaña'));
       setDeleting(false);
     }
   };

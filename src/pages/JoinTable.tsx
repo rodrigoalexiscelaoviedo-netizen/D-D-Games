@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { friendlyError, isOffline } from '../lib/auth-errors';
 import { supabase } from '../lib/supabase';
 import './home.css';
 
@@ -16,7 +17,7 @@ export const JoinTable = () => {
       const { data, error: e } = await supabase.rpc('join_playthrough', { p_playthrough_id: playthroughId });
       if (!alive) return;
       if (!e && data) { navigate(`/campaign/${data}/play/${playthroughId}/lobby`, { replace: true }); return; }
-      setError(/completa/.test(e?.message ?? '') ? 'Esta mesa ya está completa.' : /no existe|terminó|uuid/.test(e?.message ?? '') ? 'Esta partida ya terminó, o el enlace está incompleto. Pedile a quien dirige que te lo mande de nuevo.' : 'No pudimos sumarte a la mesa. Pedile a quien dirige que te invite con tu email.');
+      setError(isOffline(e) ? friendlyError(e, '') : /completa/.test(e?.message ?? '') ? 'Esta mesa ya está completa.' : /no existe|terminó|uuid/.test(e?.message ?? '') ? 'Esta partida ya terminó, o el enlace está incompleto. Pedile a quien dirige que te lo mande de nuevo.' : 'No pudimos sumarte a la mesa. Pedile a quien dirige que te invite con tu email.');
     })();
     return () => { alive = false; };
   }, [playthroughId, navigate]);
