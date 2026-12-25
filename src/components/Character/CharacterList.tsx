@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { fmtMod } from '../../lib/dnd';
-import { AVATAR_STYLES, getAvatarUrl } from '../../lib/avatar-styles';
+import { portraitOf } from '../../lib/avatar-styles';
 import { PREMADE_HEROES, type PremadeHero } from '../../content/premade-heroes';
 import './characters.css';
 
@@ -66,11 +66,6 @@ export const CharacterList = () => {
     void load();
   };
 
-  const avatarFor = (appearanceId?: string): string | null => {
-    const style = AVATAR_STYLES.find((s) => s.id === appearanceId);
-    return style ? getAvatarUrl(style.seed) : null;
-  };
-
   if (loading) return <div className="page-pad">Cargando personajes…</div>;
 
   return (
@@ -102,7 +97,7 @@ export const CharacterList = () => {
       ) : (
         <ul className="char-grid">
           {chars.map((c) => {
-            const portrait = c.portrait_url || avatarFor(c.appearance);
+            const portrait = portraitOf(c);
             return (
               <li key={c.id} className="char-card">
                 <div className="char-portrait">

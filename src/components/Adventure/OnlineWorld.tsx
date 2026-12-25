@@ -1,6 +1,7 @@
 // Partida en línea vista en 3D: cada persona camina con su personaje desde su aparato y ve a las demás.
 // Lo que se decide sigue guardándose en la base; las posiciones viajan por un canal en vivo y no se guardan.
 
+import { portraitOf } from '../../lib/avatar-styles';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
@@ -60,7 +61,7 @@ type Open =
 type Row = { id: string; character_name: string; race: string | null; character_class: string | null; level: number | null; str: number | null; dex: number | null; con: number | null; int: number | null; wis: number | null; cha: number | null; armor_class: number | null; hp_current: number | null; hp_max: number | null; portrait_url: string | null };
 
 const toHero = (c: Row): R.Hero => ({
-  id: c.id, name: c.character_name, cls: c.character_class ?? 'Guerrero', race: c.race ?? 'Humano', portrait: c.portrait_url ?? '', level: c.level ?? 1,
+  id: c.id, name: c.character_name, cls: c.character_class ?? 'Guerrero', race: c.race ?? 'Humano', portrait: portraitOf(c) ?? '', level: c.level ?? 1,
   str: c.str ?? 10, dex: c.dex ?? 10, con: c.con ?? 10, int: c.int ?? 10, wis: c.wis ?? 10, cha: c.cha ?? 10, ac: c.armor_class ?? 10, hp: c.hp_current ?? 1, hpMax: c.hp_max ?? 1, uses: 0, potions: 0,
 });
 

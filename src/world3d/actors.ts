@@ -41,9 +41,15 @@ export const HERO_LOOKS: Record<string, Look> = {
   aldric: { body: 'm', outfit: 'ranger', cloth: '#e6dfcf', skin: LIGHT, hair: 'Hair_SimpleParted', beard: true, hairColor: '#8a6a3c', weapon: 'sword', shield: true, plate: true, cape: '#8a1f28', scale: 1.03 },
   sylva: { body: 'f', outfit: 'ranger', cloth: '#7ba06a', skin: BROWN, hair: 'Hair_Buns', hairColor: '#2a1a12', weapon: 'bow', cape: '#30452c', pointyEars: true },
   tilo: { body: 'm', outfit: 'peasant', cloth: '#c9695c', skin: BROWN, hair: 'Hair_Long', hairColor: '#2f1d14', weapon: 'lute', cape: '#5a2348' },
+  // Aspectos de las clases que no tienen un héroe precargado.
+  brujo: { body: 'm', outfit: 'ranger', cloth: '#5a4a78', skin: LIGHT, hair: 'Hair_Long', hairColor: '#17130f', weapon: 'staff', cape: '#2a1138' },
+  hechicero: { body: 'f', outfit: 'peasant', cloth: '#b8563c', skin: TAN, hair: 'Hair_Long', hairColor: '#8a2f1c', weapon: 'dagger', cape: '#6e2316' },
+  monje: { body: 'm', outfit: 'peasant', cloth: '#c98a3c', skin: DARK, hair: 'Hair_Buzzed', hairColor: '#17130f', weapon: 'staff' },
+  artificiero: { body: 'f', outfit: 'ranger', cloth: '#8a7a5a', skin: BROWN, hair: 'Hair_BuzzedFemale', hairColor: '#5a3420', weapon: 'hammer', plate: true },
+  druida: { body: 'f', outfit: 'ranger', cloth: '#6f7f4a', skin: TAN, hair: 'Hair_Long', hairColor: '#7a4a28', weapon: 'staff', cape: '#3c4a24' },
 };
 
-const CLASS_LOOKS: Record<string, string> = { Guerrero: 'lyra', Mago: 'elowen', Hechicero: 'elowen', Brujo: 'elowen', Druida: 'elowen', Clérigo: 'brannoc', Pícaro: 'pip', Bárbaro: 'grumm', Paladín: 'aldric', Explorador: 'sylva', Monje: 'tilo', Bardo: 'tilo' };
+const CLASS_LOOKS: Record<string, string> = { Guerrero: 'lyra', Mago: 'elowen', Hechicero: 'hechicero', Brujo: 'brujo', Druida: 'druida', Artificiero: 'artificiero', Clérigo: 'brannoc', Pícaro: 'pip', Bárbaro: 'grumm', Paladín: 'aldric', Explorador: 'sylva', Monje: 'monje', Bardo: 'tilo' };
 
 export const NPC_LOOKS: Record<string, Look> = {
   'Mirela Sanz': { body: 'f', outfit: 'ranger', cloth: '#7a8a9a', skin: TAN, hair: 'Hair_Buns', hairColor: '#8d8780', cape: '#4a3226' },
@@ -54,6 +60,22 @@ export const NPC_LOOKS: Record<string, Look> = {
   'Rhoswen Garra': { body: 'f', outfit: 'ranger', cloth: '#a8423a', skin: TAN, hair: 'Hair_Long', hairColor: '#7d2416', weapon: 'scimitar', plate: true, cape: '#3a1414', scale: 1.04 },
   'Señor Aldric de Fuenteclara': { body: 'm', outfit: 'peasant', cloth: '#8a5fb0', skin: LIGHT, hair: 'Hair_SimpleParted', beard: true, hairColor: '#b8b0a4', cape: '#4a1f5c', width: 1.1 },
   'Velkan Oriel': { body: 'm', outfit: 'peasant', cloth: '#4e66a8', skin: LIGHT, hair: 'Hair_Long', beard: true, hairColor: '#e8e4dc', weapon: 'staff', cape: '#141f48', eyes: '#cfe4ff' },
+  // Personajes de ejemplo de las herramientas del director.
+  'Berta la Posadera': { body: 'f', outfit: 'peasant', cloth: '#a8683f', skin: LIGHT, hair: 'Hair_Buns', hairColor: '#8d8780', width: 1.14 },
+  'Thorne Hierromano': { body: 'm', outfit: 'peasant', cloth: '#7d6a55', skin: TAN, hair: 'Hair_Buzzed', beard: true, hairColor: '#17130f', weapon: 'hammer', scale: 0.8, width: 1.24 },
+  'Sylvara Susurroestelar': { body: 'f', outfit: 'peasant', cloth: '#5f7fc0', skin: LIGHT, hair: 'Hair_Long', hairColor: '#cfd3dc', weapon: 'staff', cape: '#1d2d5e', pointyEars: true },
+  'Marcos el Bardo': { body: 'm', outfit: 'peasant', cloth: '#b84a55', skin: TAN, hair: 'Hair_Long', hairColor: '#5a3420', weapon: 'lute', cape: '#6e1f2c' },
+  'Capitán Vex': { body: 'm', outfit: 'ranger', cloth: '#7f8794', skin: BROWN, hair: 'Hair_Buzzed', beard: true, hairColor: '#17130f', weapon: 'sword', shield: true, plate: true, cape: '#2b3550' },
+  'Viejo Grimm': { body: 'm', outfit: 'peasant', cloth: '#6f6a5a', skin: LIGHT, hair: 'Hair_Long', beard: true, hairColor: '#e0dcd2', weapon: 'staff', cape: '#3a3a30' },
+  'Lady Celestina': { body: 'f', outfit: 'peasant', cloth: '#b58ac0', skin: LIGHT, hair: 'Hair_Buns', hairColor: '#d9b26a', cape: '#5a2a66' },
+  'Krayg Rompehuesos': { body: 'm', outfit: 'peasant', cloth: '#7a5a42', skin: '#7f9c66', hair: 'Hair_Buzzed', hairColor: '#17130f', weapon: 'axe', scale: 1.12, width: 1.2 },
+  'Mira Pasosombra': { body: 'f', outfit: 'ranger', hood: true, cloth: '#4a4f5c', skin: BROWN, hair: null, hairColor: '#17130f', weapon: 'dagger', cape: '#1c1f28' },
+  'Hermano Aldo': { body: 'm', outfit: 'peasant', cloth: '#cbb98e', skin: LIGHT, hair: 'Hair_Buzzed', beard: true, hairColor: '#7a4a28', weapon: 'mace' },
+  'Céfiro Vientoveloz': { body: 'm', outfit: 'ranger', cloth: '#6d8f77', skin: TAN, hair: 'Hair_Long', hairColor: '#c9b37e', weapon: 'bow', cape: '#2f4a3c', pointyEars: true },
+  'Duquesa Morgana': { body: 'f', outfit: 'ranger', cloth: '#4c2f55', skin: LIGHT, hair: 'Hair_Long', hairColor: '#17130f', weapon: 'staff', cape: '#1a0d1e' },
+  'Grendak el Alquimista': { body: 'm', outfit: 'peasant', cloth: '#6f8a5a', skin: TAN, hair: 'Hair_SimpleParted', beard: true, hairColor: '#a35a2a', scale: 0.68, width: 1.08 },
+  'Rayeth Dracónido': { body: 'm', outfit: 'ranger', cloth: '#c9a24b', skin: '#b06a45', hair: null, weapon: 'sword', shield: true, plate: true, cape: '#7a2a1c', scale: 1.08, width: 1.1 },
+  'El Forastero Enmascarado': { body: 'm', outfit: 'ranger', hood: true, cloth: '#3a3f4a', skin: DARK, hair: null, weapon: 'scimitar', cape: '#15171c' },
 };
 
 /** Aspecto de un monstruo por su nombre (también sirve para los que inventa la IA). */

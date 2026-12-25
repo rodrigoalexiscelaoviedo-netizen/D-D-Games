@@ -323,3 +323,8 @@
 @media (max-width: 720px) { .ps-world { width: calc(100% - 32px); } .ps-world .ps-btn { width: 100%; } }
 .ps-option.is-proposed { border-color: var(--gold-bright); }
 .ps-option-mine { display: block; margin-top: 4px; color: var(--gold-bright); font-size: 16px; }
+
+.ps-chapter { max-width: 1200px; width: calc(100% - 56px); margin: 18px auto 0; box-sizing: border-box; padding: 24px 28px; background: linear-gradient(160deg, rgba(124, 45, 58, 0.28), var(--bg-surface) 60%); border: 1px solid var(--border-gold); border-radius: var(--radius); }
+.ps-chapter h2 { margin: 4px 0 12px; color: var(--gold-bright); }
+.ps-chapter > p:not(.ps-eyebrow) { max-width: 68ch; margin: 0 0 10px; font-size: 18px; line-height: 1.6; }
+@media (max-width: 720px) { .ps-chapter { width: calc(100% - 32px); padding: 18px; } }

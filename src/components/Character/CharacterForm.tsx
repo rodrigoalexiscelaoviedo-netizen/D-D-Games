@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { Guidebook } from '../Layout/Guidebook';
 import { fmtMod, applyRacialBonuses, getRacialBonuses } from '../../lib/dnd';
 import { CLASS_STAT_ARRAYS, SKILLS_5E } from '../../lib/d5e-data';
-import { AVATAR_STYLES, getAvatarUrl } from '../../lib/avatar-styles';
+import { AVATAR_STYLES, portraitOf } from '../../lib/avatar-styles';
 import type { Character } from '../../lib/types';
 import { SpellPicker } from './SpellPicker';
 import { hasSpellSlots, knightMaxSpellLevel, KNIGHT_SUBCLASS, slotsFor } from '../../lib/spell-catalog';
@@ -12,7 +12,7 @@ import { CLASS_GUIDE } from '../../content/class-guide';
 import './character-form.css';
 
 const EMPTY: Partial<Character> = {
-  character_name: '', player_name: '', appearance: 'human-warrior', race: '', character_class: '', subclass: '',
+  character_name: '', player_name: '', appearance: '', race: '', character_class: '', subclass: '',
   background: '', str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10,
   level: 1, xp: 0, armor_class: 10, hp_current: 10, hp_max: 10, speed: 30,
   initiative_bonus: 0, proficiency_bonus: 2, inspiration: false,
@@ -117,6 +117,8 @@ export const CharacterForm = () => {
       }
       if (d.player_name) payload.player_name = d.player_name;
       if (d.appearance) payload.appearance = d.appearance;
+      const face = portraitOf(d);
+      if (face) payload.portrait_url = face;
       if (d.race) payload.race = d.race;
       if (d.character_class) payload.character_class = d.character_class;
       if (d.subclass) payload.subclass = d.subclass;
@@ -306,9 +308,9 @@ export const CharacterForm = () => {
                         type="button"
                         className={`cf-avatar ${on ? 'is-on' : ''}`}
                         aria-pressed={on}
-                        onClick={() => set({ appearance: style.id })}
+                        onClick={() => set({ appearance: style.id, portrait_url: style.image })}
                       >
-                        <img src={getAvatarUrl(style.seed)} alt="" className="cf-avatar-img" />
+                        <img src={style.image} loading="lazy" alt="" className="cf-avatar-img" />
                         <span>{style.name}</span>
                       </button>
                     );
@@ -493,9 +495,9 @@ export const CharacterForm = () => {
             <section className="cf-card" aria-labelledby="cf-s4">
               <h2 id="cf-s4">Revisá antes de guardar</h2>
               <div className="cf-review">
-                {d.appearance && (
+                {portraitOf(d) && (
                   <img
-                    src={getAvatarUrl(AVATAR_STYLES.find(s => s.id === d.appearance)?.seed || 'default')}
+                    src={portraitOf(d) ?? ''}
                     alt=""
                     className="cf-review-img"
                   />

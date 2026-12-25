@@ -16,7 +16,7 @@
 .dg-item:hover { border-color: var(--border-gold); }
 .dg-item.is-on { border-color: var(--gold-bright); background: linear-gradient(160deg, rgba(201, 162, 75, 0.14), var(--bg-surface)); }
 .dg-item:focus-visible, .dg-place:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
-.dg-thumb { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--border-gold); object-fit: cover; flex-shrink: 0; background: var(--bg-base); }
+.dg-thumb { width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--border-gold); object-fit: cover; object-position: 50% 12%; flex-shrink: 0; background: var(--bg-base); }
 .dg-item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dg-item-text strong { font-family: var(--font-title); font-weight: 400; font-size: 16px; color: var(--gold-bright); }
 .dg-item-text span { font-size: 14px; color: var(--ink-muted); }
@@ -26,7 +26,7 @@
 .dg-detail-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
 .dg-detail-head > div:first-child { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .dg-detail-head h3 { margin: 0; font-family: var(--font-title); font-size: 24px; color: var(--gold-bright); font-weight: 400; }
-.dg-portrait { width: 96px; height: 96px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; background: var(--bg-base); }
+.dg-portrait { width: 96px; height: 96px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; object-position: 50% 12%; background: var(--bg-base); }
 .dg-role { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid transparent; }
 .dg-role-ally { color: #c7dcae; background: rgba(110, 140, 90, 0.25); border-color: rgba(110, 140, 90, 0.6); }
 .dg-role-enemy { color: #e8a0aa; background: rgba(156, 58, 74, 0.25); border-color: rgba(156, 58, 74, 0.6); }
@@ -75,3 +75,4 @@
   .dg-detail { padding: 16px; }
   .dg-portrait { width: 72px; height: 72px; }
 }
+.dg-detail-head > img + div { flex: 1 1 200px; }

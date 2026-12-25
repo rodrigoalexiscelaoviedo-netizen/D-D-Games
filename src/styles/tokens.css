@@ -110,3 +110,8 @@ p { text-wrap: pretty; }
   }
   .app-loading-mark { animation: none; }
 }
+
+/* Retratos redondos chicos: primer plano de la cara (los retratos son de medio cuerpo). */
+.cf-avatar-img, .cf-review-img, .dg-thumb, .dg-portrait, img.cs-token, img.pp-portrait {
+  object-view-box: inset(5% 20% 47.6% 20%);
+}

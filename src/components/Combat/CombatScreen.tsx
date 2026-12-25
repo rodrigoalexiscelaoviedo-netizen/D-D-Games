@@ -1,3 +1,4 @@
+import { portraitOf } from '../../lib/avatar-styles';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -254,7 +255,7 @@ export const CombatScreen = () => {
         map[c.id] = c.character_class;
         // El daño suma el modificador del atributo de ataque de la clase (ver attackAbilityFor).
         strengths[c.id] = (c as any)[attackAbilityFor(c.character_class)];
-        portraits[c.id] = c.portrait_url ?? null;
+        portraits[c.id] = portraitOf(c);
       });
       setClassMap(map);
       setRaceMap(Object.fromEntries((chars || []).map((c) => [c.id, c.race ?? null])));
@@ -331,7 +332,7 @@ export const CombatScreen = () => {
     // Solo al cambiar de turno: 'turnKey' identifica cada turno.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myTurnNow, turnKey]);
-  // Los que caen también son blanco: un golpe más los acerca a la muerte.
+  // Quien ya cayó solo es blanco si no queda nadie de pie: así nadie pierde a su personaje por mala suerte.
   const aliveAllies = allies.filter((a) => canAct(a));
 
   const effectiveAC = (p: any) => (p?.armor_class ?? 10) + (p?.temp_ac_bonus ?? 0);
@@ -445,19 +446,51 @@ export const CombatScreen = () => {
     setBusy(false);
   };
 
+  // Con arco o ballesta (o si es Explorador) el ataque común llega a todo el tablero.
+  const shoots = (p: any): boolean =>
+    !!p?.character_id &&
+    (classMap[p.character_id] === 'Explorador' ||
+      /\b(arco|ballesta)/i.test(String((inventoryMap[p.character_id] ?? []).find((it: any) => /\d+d\d+/i.test(String(it?.name ?? '')) && !/poci[oó]n/i.test(String(it?.name)))?.name ?? '')));
+
+  // Qué hace falta para golpear cuerpo a cuerpo: ya está al lado, se acerca solo, o no llega este turno.
+  const reachFor = (target: any, ranged: boolean): 'ready' | 'approach' | 'far' => {
+    if (!current || ranged || distance(current, target) <= MELEE_REACH) return 'ready';
+    if (hasMovedThisTurn) return 'far';
+    const to = stepToward(current, target, participants);
+    return distance({ pos_x: to.x, pos_y: to.y }, target) <= MELEE_REACH ? 'approach' : 'far';
+  };
+
+  // Se acerca si hace falta. Devuelve false (y avisa) si este turno no llega.
+  const closeIn = async (target: any, ranged: boolean): Promise<boolean> => {
+    const reach = reachFor(target, ranged);
+    if (reach === 'far') {
+      setPickingTarget(null); // cierra el selector para que vuelvan las acciones
+      setCloseError(
+        hasMovedThisTurn
+          ? `${target.name} está lejos y ya te moviste este turno. Elegí a otro o defendete.`
+          : `${target.name} está demasiado lejos para llegar este turno. Acercate y defendete.`
+      );
+      return false;
+    }
+    if (reach === 'approach' && current) {
+      const to = stepToward(current, target, participants);
+      await supabase.from('combat_participants').update({ pos_x: to.x, pos_y: to.y }).eq('id', current.id);
+      setMovedKey(turnKey);
+      await refetch();
+    }
+    return true;
+  };
+
   const doAttack = async (target: any, maneuver = false) => {
     if (busy || !current) return;
-    if (distance(current, target) > MELEE_REACH) {
-      setPickingTarget(null); // cierra el selector para que vuelvan las acciones
-      setCloseError('Está lejos. Movete al lado del enemigo (una casilla) antes de atacar cuerpo a cuerpo.');
-      return;
-    }
+    setCloseError('');
     setBusy(true);
+    if (!(await closeIn(target, shoots(current)))) return setBusy(false);
     setPickingTarget(null);
     setManeuverNext(false);
 
     const weapon = current.is_player ? weaponDiceOf(current.character_id) : null;
-    const dmgBonus = current.is_player ? abilityMod(strMap[current.character_id]) : 0;
+    const dmgBonus = current.is_player ? abilityMod(shoots(current) ? current.dexterity ?? 10 : strMap[current.character_id]) : 0;
     // Asesino (Pícaro): en la primera ronda ataca con ventaja (aproximación: no sabemos quién actuó antes).
     const assassinEdge =
       current.is_player && subclassMap[current.character_id] === 'Asesino' && (combat?.round ?? 1) === 1;
@@ -558,12 +591,9 @@ export const CombatScreen = () => {
   const doAbility = async (target?: any) => {
     if (busy || !current) return;
     const ability = getAbility(classMap[current.character_id]);
-    if (target && ability.kind === 'attack' && distance(current, target) > MELEE_REACH) {
-      setPickingTarget(null);
-      setCloseError('Está lejos. Movete al lado del enemigo antes de usar esta habilidad.');
-      return;
-    }
+    setCloseError('');
     setBusy(true);
+    if (target && ability.kind === 'attack' && !(await closeIn(target, !!ability.ranged))) return setBusy(false);
     setPickingTarget(null);
 
     // Lanzadores: gastan un espacio de nivel 1 si la ficha lo tiene cargado.
@@ -657,10 +687,12 @@ export const CombatScreen = () => {
     if (busy || !current || !current.character_id || !spell) return;
     const profile = spellCombatProfile(spell);
     if ((profile.mode === 'attack' || profile.mode === 'save') && !target) return;
-    if (profile.mode === 'attack' && profile.ranged === false && distance(current, target) > MELEE_REACH) {
-      setPickingTarget(null);
-      setCloseError('Está lejos. Este conjuro necesita que estés al lado del enemigo.');
-      return;
+    setCloseError('');
+    if (profile.mode === 'attack' && profile.ranged === false) {
+      setBusy(true);
+      const ok = await closeIn(target, false);
+      setBusy(false);
+      if (!ok) return;
     }
 
     const key = String(spell.level);
@@ -893,7 +925,9 @@ export const CombatScreen = () => {
     if (busy || !current || current.is_player) return;
     setBusy(true);
 
-    const target = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
+    const standing = aliveAllies.filter((a) => a.hp_current > 0);
+    const pool = standing.length ? standing : aliveAllies;
+    const target = pool[Math.floor(Math.random() * pool.length)];
     if (!target) {
       setBusy(false);
       return;
@@ -1032,6 +1066,14 @@ export const CombatScreen = () => {
     });
 
   // Mapa: las casillas a las que el personaje que juega puede moverse se marcan en dorado.
+  // Si lo que se está por usar llega de lejos: arco, conjuro o habilidad a distancia.
+  const pickRanged = !current
+    ? false
+    : pickingTarget === 'spell'
+      ? (() => { const s = SPELL_CATALOG.find((x) => x.slug === pickedSpell); return !s || spellCombatProfile(s).ranged !== false; })()
+      : pickingTarget === 'ability'
+        ? !!getAbility(classMap[current.character_id]).ranged
+        : shoots(current);
   const canMoveNow = canActNow && phase === 'awaiting_player' && !hasMovedThisTurn && !!current && !pickingTarget;
   const renderBoard = () => (
     <div className="cs-board" role="grid" aria-label="Mapa del combate" ref={boardRef}>
@@ -1083,7 +1125,7 @@ export const CombatScreen = () => {
       ))}
       <p className="cs-hint cs-board-legend">
         {canMoveNow
-          ? `Tocá una casilla dorada para moverte (hasta ${MOVE_SPEED} casillas). Después podés atacar si el enemigo está al lado.`
+          ? `Tocá una casilla dorada para moverte (hasta ${MOVE_SPEED} casillas). Si atacás, tu personaje se acerca solo cuando le alcanza el movimiento.`
           : phase === 'awaiting_player' && !canActNow
             ? `Mapa: esperá tu turno. Hoy juega ${current?.name}.`
             : 'Mapa del combate. Los enemigos se acercan solos.'}
@@ -1111,14 +1153,14 @@ export const CombatScreen = () => {
           viewerId={isDirector ? undefined : participants.find((p) => p.character_id && p.character_id === myCharacterId)?.id}
           roll={phase === 'showing_roll' ? lastRoll : null}
           canMove={(x, y) => canMoveNow && !!current && !occupiedAt(participants, x, y, current.id) && distance(current, { pos_x: x, pos_y: y }) > 0 && distance(current, { pos_x: x, pos_y: y }) <= MOVE_SPEED}
-          targets={canActNow && phase === 'awaiting_player' ? aliveEnemies.filter((e) => pickingTarget || distance(current, e) <= MELEE_REACH).map((e) => e.id) : []}
+          targets={canActNow && phase === 'awaiting_player' ? aliveEnemies.filter((e) => reachFor(e, pickingTarget ? pickRanged : shoots(current)) !== 'far').map((e) => e.id) : []}
           onMove={moveTo}
           onTarget={(id) => { const e = aliveEnemies.find((x) => x.id === id); if (e) void aim(e); }}
         />
       </Suspense>
       <p className="cs-hint cs-board-legend">
         {canMoveNow
-          ? 'Tocá una casilla celeste para moverte. Si un enemigo está al lado, tocalo para atacarlo.'
+          ? 'Tocá una casilla celeste para moverte, o a un enemigo marcado en rojo para acercarte y atacarlo.'
           : phase === 'awaiting_player' && !canActNow
             ? `Esperá tu turno. Ahora juega ${current?.name}.`
             : 'Arrastrá para mirar alrededor.'}
@@ -1135,9 +1177,9 @@ export const CombatScreen = () => {
         </div>
         <div className="cs-top-actions">
           <SoundToggle />
-          {world3D && document.fullscreenEnabled && <button className="cs-btn cs-btn-ghost cs-full" onClick={full}>Pantalla completa</button>}
+          {world3D && document.fullscreenEnabled && <button className="cs-btn cs-btn-ghost cs-full" onClick={full} aria-label="Pantalla completa"><span className="cs-long">Pantalla completa</span><span className="cs-short" aria-hidden="true">⛶</span></button>}
           <button className="cs-btn cs-btn-ghost" onClick={leave} title="El combate queda guardado y lo podés retomar desde la escena">
-            Pausar y volver
+            Pausar<span className="cs-long"> y volver</span>
           </button>
         </div>
       </header>
@@ -1201,7 +1243,7 @@ export const CombatScreen = () => {
               )}
               {aftermath.dead.length > 0 && (
                 <p className="cs-dead" role="status">
-                  Murió: <strong>{aftermath.dead.join(', ')}</strong>. Sin revivir, no vuelve a jugar esta campaña.
+                  Fuera de combate: <strong>{aftermath.dead.join(', ')}</strong>. Vuelve a jugar cuando el grupo haga un descanso largo desde la escena.
                 </p>
               )}
               <p className="cs-hint">La vida de cada personaje quedó guardada. Pueden descansar desde la escena.</p>
@@ -1427,10 +1469,13 @@ export const CombatScreen = () => {
           {phase === 'awaiting_player' && pickingTarget && (
             <div className="cs-pick">
               <p className="cs-pick-title">¿A quién apuntás?</p>
-              {aliveEnemies.map((e) => (
+              {[...aliveEnemies].sort((a, b) => distance(current ?? a, a) - distance(current ?? b, b)).map((e) => {
+                const reach = reachFor(e, pickRanged);
+                return (
                 <button
                   key={e.id}
                   className="cs-action cs-action-main"
+                  disabled={busy || reach === 'far'}
                   onClick={() =>
                     pickingTarget === 'attack'
                       ? doAttack(e, maneuverNext)
@@ -1442,9 +1487,11 @@ export const CombatScreen = () => {
                   <span className="cs-action-title">{e.name}</span>
                   <span className="cs-action-sub">
                     {e.hp_current}/{e.hp_max} PV · CA {effectiveAC(e)}
+                    {reach === 'approach' ? ' · te acercás y atacás' : reach === 'far' ? ' · este turno no llegás' : ''}
                   </span>
                 </button>
-              ))}
+                );
+              })}
               <button className="cs-btn cs-btn-ghost" onClick={() => setPickingTarget(null)}>
                 Volver
               </button>

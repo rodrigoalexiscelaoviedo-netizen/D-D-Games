@@ -6,6 +6,7 @@ import type { AdventureModule } from '../content/modules/types';
 import type { PremadeHero } from '../content/premade-heroes';
 import { installModule } from '../lib/module-installer';
 import { supabase } from '../lib/supabase';
+import { hasSpellSlots, slotsFor } from '../lib/spell-catalog';
 
 async function openPlaythrough(campaignId: string, adventureId: string, userId: string, flags: Record<string, boolean>) {
   const { data: first } = await supabase.from('scenes').select('id').eq('adventure_id', adventureId).order('scene_order', { ascending: true }).limit(1).single();
@@ -52,5 +53,12 @@ export async function openNextChapter(from: { id: string; campaign_id: string; f
     const { error: e } = await supabase.from('playthrough_participants').insert({ playthrough_id: id, ...p });
     if (e) throw new Error(`No se pudo pasar a todos al capítulo nuevo: ${e.message}`);
   }
+  // Entre capítulos pasa el tiempo: el grupo llega descansado (vida, dados de golpe y conjuros completos).
+  // Si esto falla, el capítulo ya está abierto y pueden descansar desde la escena.
+  const { data: chars } = await supabase.from('characters').select('id, level, hp_max, character_class, subclass').eq('campaign_id', from.campaign_id);
+  await Promise.all((chars ?? []).map((c) => {
+    const level = Math.max(1, c.level ?? 1), slots = slotsFor(c.character_class ?? '', level, c.subclass);
+    return supabase.from('characters').update({ hp_current: c.hp_max, hit_dice_left: level, ...(hasSpellSlots(c.character_class, c.subclass) ? { spell_slots: { ...slots, max1: slots['1'] } } : {}) }).eq('id', c.id);
+  }));
   return id;
 }

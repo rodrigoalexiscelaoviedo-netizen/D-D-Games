@@ -8,10 +8,11 @@ import type { Playthrough, Scene, SceneOption } from '../../lib/adventure-types'
 import { toPlayerScene, toPlayerOption } from '../../lib/adventure-types';
 import { ScenePlayerView } from './ScenePlayerView';
 import { SceneDMView } from './SceneDMView';
-import { FinalAdventureScreen } from './FinalAdventureScreen';
+import { chapterHistory, FinalAdventureScreen } from './FinalAdventureScreen';
 import { audioManager } from '../../lib/audio';
 import { CombatAnimation } from '../Combat/CombatAnimations';
-import { findModuleByOrigin } from '../../content/modules';
+import { findModuleByOrigin, MODULES } from '../../content/modules';
+import { chapterIntro } from '../../content/saga';
 import './playthrough-screen.css';
 import { SoundToggle } from '../UI/SoundToggle';
 import { RecentEvents } from './RecentEvents';
@@ -782,6 +783,10 @@ export const PlaythroughScreen = () => {
     if (!opt.requires_flag) return true;
     return playthrough.flags[opt.requires_flag] === true;
   });
+  // La primera escena de cada capítulo de la saga abre con lo que pasó antes.
+  const opening = scene.scene_order === 1 && module && MODULES.includes(module)
+    ? chapterIntro(MODULES.indexOf(module), chapterHistory(playthrough.flags as Record<string, unknown>))
+    : null;
   const ended = playthrough.status === 'completed' || (visibleOptions.length === 0 && scene.scene_type !== 'combate');
 
   const hiddenOptions = options.filter((opt) => {
@@ -851,6 +856,14 @@ export const PlaythroughScreen = () => {
         </div>
       )}
 
+      {opening && (
+        <section className="ps-chapter" aria-label="Cómo empieza este capítulo">
+          <p className="ps-eyebrow">Capítulo {MODULES.indexOf(module!) + 1} de {MODULES.length}{isDM ? ' · Leelo en voz alta' : ''}</p>
+          <h2>{opening.title}</h2>
+          {opening.text.split('\n\n').map((t) => <p key={t}>{t}</p>)}
+        </section>
+      )}
+
       {!ended && supports3D() && (
         <div className="ps-world">
           <p><strong>Caminen la escena en 3D.</strong> En primera o tercera persona, cada uno desde su compu o su teléfono.</p>
@@ -889,7 +902,7 @@ export const PlaythroughScreen = () => {
           </button>
         </div>
       )}
-      {showSheet && playthroughId && <PlayerSheet playthroughId={playthroughId} />}
+      {!isDM && showSheet && playthroughId && <PlayerSheet playthroughId={playthroughId} />}
 
       {playthroughId && <RecentEvents playthroughId={playthroughId} />}
 

@@ -76,6 +76,8 @@ export class Stage {
   private view: StageView | null = null;
   private yaw = 0;
   private pitch = 0.12;
+  /** Hacia dónde gira sola la cámara al empezar un combate o al cambiar de héroe. */
+  private aim: number | null = null;
   private zoom = 1;
   private camPos = new THREE.Vector3();
   private camLook = new THREE.Vector3();
@@ -168,9 +170,27 @@ export class Stage {
       b.label.classList.toggle('is-target', v.targets.includes(a.id));
       b.label.classList.toggle('has-hp', a.hpMax != null && !v.explore);
     }
+    if (!v.explore && (!prev || prev.explore || prev.focus !== v.focus)) {
+      this.aim = this.towardsRivals(v);
+      if (!prev && this.aim != null) { this.yaw = this.aim; this.aim = null; }
+    } else if (v.explore) this.aim = null;
     this.setTiles(v);
     this.setMarkers(v);
     await Promise.all(loading);
+  }
+
+  /** Ángulo desde el foco hacia el centro de los rivales en pie: los más cercanos pesan más. */
+  private towardsRivals(v: StageView): number | null {
+    const me = v.actors.find((a) => a.id === v.focus);
+    if (!me) return null;
+    const from = toWorld(me.cell);
+    let x = 0, z = 0;
+    for (const a of v.actors) {
+      if (a.side === me.side || a.side === 'npc' || a.pose === 'dead' || a.pose === 'down') continue;
+      const w = toWorld(a.cell), dx = w.x - from.x, dz = w.z - from.z, d = Math.max(0.5, Math.hypot(dx, dz));
+      x += dx / (d * d); z += dz / (d * d);
+    }
+    return Math.hypot(x, z) < 1e-3 ? null : Math.atan2(x, z);
   }
 
   private setTiles(v: StageView) {
@@ -280,6 +300,7 @@ export class Stage {
   look(dx: number, dy: number) {
     const k = 0.0042 * (this.view?.sensitivity ?? 1);
     this.yaw -= dx * k;
+    this.aim = null;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dy * k * 0.8, this.view?.camera === 'first' ? -1.1 : -0.25, 1.15);
   }
   zoomBy(f: number) { this.zoom = THREE.MathUtils.clamp(this.zoom * f, 0.5, 1.9); }
@@ -481,6 +502,11 @@ export class Stage {
     const down = lead?.view.pose === 'down' || lead?.view.pose === 'dead';
     const k = this.keys;
     if (!v.explore) this.yaw += ((k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0) - (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0)) * dt * 2;
+    if (this.aim != null) {
+      const left = angleTo(this.yaw, this.aim);
+      this.yaw += left * Math.min(1, dt * 4);
+      if (Math.abs(left) < 0.01 || k.size) this.aim = null;
+    }
     const pos = new THREE.Vector3(), look = new THREE.Vector3();
     let fov = 58;
     if (v.camera === 'tactical') {
@@ -506,7 +532,7 @@ export class Stage {
       if (room < 0.95) { const mid = this.clear(head, axis); if (mid > room + 0.08) { room = mid; side = 0; back.copy(axis); } }
       const s = Math.max(room, this.layout.enclosed ? Math.min(1, 2.4 / d) : 0);
       pos.copy(head).addScaledVector(back, s); look.copy(head).addScaledVector(right, side * s).addScaledVector(back, -0.6);
-      if (!v.explore) look.y -= 0.85;
+      if (!v.explore) look.y -= this.camera.aspect < 1 ? 0.3 : hh < 480 ? 0.4 : 0.85;
     }
     const f = this.snap || v.camera === 'first' ? 1 : 1 - Math.exp(-dt * (v.explore ? 13 : 5));
     if (this.snap && lead?.actor) this.snap = false;

@@ -71,7 +71,7 @@ export const Manual = () => (
         <dt>Tiradas de muerte (d20)</dt>
         <dd>
           Cuando un personaje cae a 0 PV, en cada turno tira un d20: 10 o más es un éxito, 9 o menos un fallo. Tres
-          éxitos lo estabilizan; tres fallos lo matan.
+          éxitos lo estabilizan; con tres fallos queda fuera de combate hasta que el grupo haga un descanso largo.
         </dd>
       </dl>
     </section>

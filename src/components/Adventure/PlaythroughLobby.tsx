@@ -1,3 +1,4 @@
+import { portraitOf } from '../../lib/avatar-styles';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -303,7 +304,7 @@ export const PlaythroughLobby = () => {
                 return (
                   <li key={player.id} className={`pl-seat ${player.confirmed ? 'is-ready' : ''}`}>
                     {player.confirmed && name ? (
-                      <Portrait name={name} src={player.character?.portrait_url} />
+                      <Portrait name={name} src={portraitOf(player.character)} />
                     ) : (
                       <Portrait name="?" />
                     )}
@@ -392,7 +393,7 @@ export const PlaythroughLobby = () => {
                             className={`pl-choice ${selected ? 'is-selected' : ''}`}
                             onClick={() => setSelectedCharacterId(c.id)}
                           >
-                            <Portrait name={c.character_name} src={c.portrait_url} />
+                            <Portrait name={c.character_name} src={portraitOf(c)} />
                             <span className="pl-choice-name">{c.character_name}</span>
                             <span className="pl-choice-sub">
                               {[c.race, c.character_class].filter(Boolean).join(' · ') || 'Sin datos'}
@@ -417,7 +418,7 @@ export const PlaythroughLobby = () => {
               <div className="pl-card">
                 <h2 className="pl-section">Tu personaje</h2>
                 <div className="pl-confirmed">
-                  <Portrait name={myCharacter?.character_name ?? '?'} src={myCharacter?.portrait_url} />
+                  <Portrait name={myCharacter?.character_name ?? '?'} src={portraitOf(myCharacter)} />
                   <div>
                     <p className="pl-confirmed-name">{myCharacter?.character_name ?? 'Personaje'}</p>
                     <p className="pl-hint">

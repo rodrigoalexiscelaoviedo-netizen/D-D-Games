@@ -9,6 +9,9 @@ import { MODULES } from '../content/modules';
 import { supabase } from '../lib/supabase';
 import { useAuthStore } from '../store/authStore';
 import { PlaythroughScreen } from '../components/Adventure/PlaythroughScreen';
+import { CharacterForm } from '../components/Character/CharacterForm';
+import { CharacterList } from '../components/Character/CharacterList';
+import { NPCGallery } from '../components/Campaign/NPCGallery';
 import { CombatScreen } from '../components/Combat/CombatScreen';
 
 type Row = Record<string, unknown>;
@@ -58,7 +61,7 @@ function answer(url: URL, method: string, headers: Headers, body: string | null,
     else if (v.startsWith('in.(')) { const set = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, '')); rows = rows.filter((r) => set.includes(String(r[k]))); }
   }
   if (method === 'POST') {
-    const list = [JSON.parse(body!)].flat().map((r: Row) => ({ id: crypto.randomUUID(), created_at: new Date().toISOString(), ...r }));
+    const list = [JSON.parse(body!)].flat().map((r: Row) => ({ id: crypto.randomUUID(), created_at: new Date().toISOString(), ...(path === 'combats' ? { turn_index: 0, round: 1, status: 'active' } : {}), ...r }));
     table.push(...list); rows = list; store(db);
   } else if (method === 'PATCH') {
     if (path === 'playthroughs' && me !== 'u-dm') rows = [];
@@ -106,6 +109,8 @@ export const MockTable = () => {
     if (q.get('nueva') || !localStorage.getItem(KEY)) seed(q.get('modulo') ?? 'campanas-valdehierro', Number(q.get('escena') ?? 1));
     install(me);
     const c = load().combats.at(-1);
+    const page = { ficha: 'characters/new', personajes: 'characters', npcs: 'npcs' }[q.get('ver') ?? ''];
+    if (page) return `/campaign/c1/${page}`;
     return q.get('ver') === 'combate' && c ? `/campaign/c1/combat/${c.id}` : '/campaign/c1/play/p1';
   });
   return (
@@ -114,6 +119,9 @@ export const MockTable = () => {
         <Routes>
           <Route path="/campaign/:campaignId/play/:playthroughId" element={<PlaythroughScreen />} />
           <Route path="/campaign/:campaignId/combat/:combatId" element={<CombatScreen />} />
+          <Route path="/campaign/:campaignId/characters" element={<CharacterList />} />
+          <Route path="/campaign/:campaignId/characters/new" element={<CharacterForm />} />
+          <Route path="/campaign/:campaignId/npcs" element={<NPCGallery />} />
           <Route path="*" element={<p style={{ padding: 40 }}>Fuera de la mesa de prueba.</p>} />
         </Routes>
       </MemoryRouter>

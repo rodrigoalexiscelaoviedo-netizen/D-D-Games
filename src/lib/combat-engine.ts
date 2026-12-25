@@ -197,6 +197,8 @@ export const deathSave = (
 export interface ClassAbility {
   name: string;
   kind: 'attack' | 'heal' | 'buff';
+  /** Se usa a distancia: no hace falta estar al lado. */
+  ranged?: boolean;
   description: string;
   damageDice?: number;
   bonusToHit?: number;
@@ -208,13 +210,13 @@ export const CLASS_ABILITIES: Record<string, ClassAbility> = {
   'Guerrero': { name: 'Ataque poderoso', kind: 'attack', damageDice: 12, bonusToHit: -2, description: 'Más daño, menos precisión' },
   'Bárbaro': { name: 'Furia', kind: 'attack', damageDice: 12, bonusToHit: 2, description: 'Golpe salvaje' },
   'Pícaro': { name: 'Ataque furtivo', kind: 'attack', damageDice: 12, bonusToHit: 4, description: 'Apunta a los puntos débiles' },
-  'Explorador': { name: 'Disparo certero', kind: 'attack', damageDice: 10, bonusToHit: 3, description: 'Tiro apuntado' },
+  'Explorador': { name: 'Disparo certero', kind: 'attack', ranged: true, damageDice: 10, bonusToHit: 3, description: 'Tiro apuntado' },
   'Monje': { name: 'Ráfaga de golpes', kind: 'attack', damageDice: 10, bonusToHit: 3, description: 'Varios impactos seguidos' },
   'Paladín': { name: 'Castigo divino', kind: 'attack', damageDice: 12, bonusToHit: 2, description: 'Energía radiante' },
-  'Mago': { name: 'Proyectil mágico', kind: 'attack', damageDice: 10, bonusToHit: 5, description: 'Casi nunca falla' },
-  'Hechicero': { name: 'Rayo de fuego', kind: 'attack', damageDice: 10, bonusToHit: 4, description: 'Magia innata' },
-  'Brujo': { name: 'Descarga arcana', kind: 'attack', damageDice: 10, bonusToHit: 4, description: 'Poder del pacto' },
-  'Artificiero': { name: 'Artefacto', kind: 'attack', damageDice: 8, bonusToHit: 3, description: 'Invento explosivo' },
+  'Mago': { name: 'Proyectil mágico', kind: 'attack', ranged: true, damageDice: 10, bonusToHit: 5, description: 'Casi nunca falla' },
+  'Hechicero': { name: 'Rayo de fuego', kind: 'attack', ranged: true, damageDice: 10, bonusToHit: 4, description: 'Magia innata' },
+  'Brujo': { name: 'Descarga arcana', kind: 'attack', ranged: true, damageDice: 10, bonusToHit: 4, description: 'Poder del pacto' },
+  'Artificiero': { name: 'Artefacto', kind: 'attack', ranged: true, damageDice: 8, bonusToHit: 3, description: 'Invento explosivo' },
   'Clérigo': { name: 'Curar heridas', kind: 'heal', healDice: 8, description: 'Recupera PV propios' },
   'Bardo': { name: 'Inspiración', kind: 'buff', acBonus: 3, description: '+3 CA hasta su próximo turno' },
 };

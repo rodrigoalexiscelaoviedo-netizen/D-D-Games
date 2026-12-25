@@ -1,3 +1,4 @@
+import { portraitOf } from '../../lib/avatar-styles';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { xpForNextLevel } from '../../lib/combat-return';
@@ -185,8 +186,8 @@ export const PartyPanel = ({ campaignId }: { campaignId: string }) => {
             const dice = m.hit_dice_left ?? level;
             return (
               <li key={m.id} className={`pp-member ${cur === 0 ? 'is-down' : ''}`}>
-                {m.portrait_url ? (
-                  <img className="pp-portrait" src={m.portrait_url} alt="" />
+                {portraitOf(m) ? (
+                  <img className="pp-portrait" src={portraitOf(m) ?? ''} alt="" />
                 ) : (
                   <span className="pp-portrait pp-initial" aria-hidden="true">
                     {m.character_name.charAt(0).toUpperCase()}

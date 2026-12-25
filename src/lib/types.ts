@@ -5,6 +5,7 @@ export interface Character {
   player_name?: string;
   player_user_id?: string | null;
   appearance?: string;
+  portrait_url?: string | null;
   race?: string;
   character_class?: string;
   subclass?: string;

@@ -18,8 +18,9 @@ const ROLE_TONE: Record<string, 'ally' | 'enemy' | 'neutral' | 'merchant'> = {
   Merchant: 'merchant',
 };
 
+/** Retratos de public/npcs: el nombre sin tildes y con guiones. */
 const avatarFor = (name: string) =>
-  `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}&scale=80`;
+  `/npcs/${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
 
 export const NPCGallery = () => {
   const [selected, setSelected] = useState<Npc | null>(NPC_SEED_DATA[0] ?? null);

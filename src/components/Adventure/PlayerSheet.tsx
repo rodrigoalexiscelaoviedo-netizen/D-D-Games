@@ -1,3 +1,4 @@
+import { portraitOf } from '../../lib/avatar-styles';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../hooks/useAuth';
@@ -93,8 +94,8 @@ export const PlayerSheet = ({ playthroughId }: { playthroughId: string }) => {
   return (
     <section className="ps-sheet" aria-labelledby="ps-sheet-title">
       <header className="ps-sheet-head">
-        {sheet.portrait_url ? (
-          <img className="ps-sheet-portrait" src={sheet.portrait_url} alt="" />
+        {portraitOf(sheet) ? (
+          <img className="ps-sheet-portrait" src={portraitOf(sheet) ?? ''} alt="" />
         ) : (
           <span className="ps-sheet-portrait ps-sheet-initial" aria-hidden="true">
             {sheet.character_name.charAt(0).toUpperCase()}
