@@ -102,6 +102,13 @@ export function rescaleSlots(
   const oldMax = slotsFor(characterClass, fromLevel, subclass);
   const newMax = slotsFor(characterClass, toLevel, subclass);
   const out: Record<string, number> = {};
+  if (characterClass === 'Brujo') {
+    // Magia de pacto: todos los espacios cambian de nivel juntos, así que lo gastado se cuenta en total.
+    const [[oldKey, oldCount]] = Object.entries(oldMax);
+    const [[key, count]] = Object.entries(newMax);
+    const used = Math.max(0, oldCount - (current?.[oldKey] ?? oldCount));
+    return { [key]: Math.max(0, count - used), max1: newMax['1'] ?? 0 };
+  }
   for (const key of Object.keys(newMax)) {
     const oldCount = oldMax[key] ?? 0;
     const cur = current?.[key];
@@ -225,7 +232,6 @@ export function scaledSpellProfile(spell: CatalogSpell, slotLevel: number, chara
 
 /**
  * Lanzadores a medias (Paladín, Explorador): espacios por nivel de personaje (índice 0 = nivel 1).
- * Verificar contra el Manual del Jugador antes de publicar.
  */
 const HALF_CASTER_SLOTS: number[][] = [
   [],
@@ -315,7 +321,6 @@ export function slotsFor(characterClass: string, characterLevel: number, subclas
 
 /**
  * Caballero místico (Guerrero, 5e): lanzador de tercer nivel. Espacios por nivel de personaje (índice 0 = nivel 1).
- * Verificar contra el Manual del Jugador antes de publicar.
  */
 const THIRD_CASTER_SLOTS: number[][] = [
   [], [], [2], [3], [3], [3],

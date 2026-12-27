@@ -79,6 +79,11 @@ export const PartyPanel = ({ campaignId }: { campaignId: string }) => {
         }
         lines.push(`${m.character_name}: vida completa.`);
       } else {
+        if (m.character_class === 'Brujo') {
+          // Magia de pacto (5e): los espacios vuelven también con un descanso corto.
+          const pact = slotsFor('Brujo', level);
+          patch.spell_slots = { ...pact, max1: pact['1'] ?? 0 };
+        }
         const die = hitDieOf(m.character_class);
         const con = abilityMod(m.con ?? 10);
         let hp = cur0;
@@ -94,11 +99,12 @@ export const PartyPanel = ({ campaignId }: { campaignId: string }) => {
         healed = hp - cur0; // lo que realmente se curó (no lo que tiraron los dados)
         if (spent === 0) {
           lines.push(`${m.character_name}: no necesita curarse o no le quedan dados.`);
-          continue;
+        } else {
+          patch.hp_current = hp;
+          patch.hit_dice_left = dice;
+          lines.push(`${m.character_name}: gastó ${spent} dado${spent === 1 ? '' : 's'} de golpe y recuperó ${healed} PV.`);
         }
-        patch.hp_current = hp;
-        patch.hit_dice_left = dice;
-        lines.push(`${m.character_name}: gastó ${spent} dado${spent === 1 ? '' : 's'} de golpe y recuperó ${healed} PV.`);
+        if (patch.spell_slots) lines.push(`${m.character_name} recupera sus espacios de conjuro.`);
       }
 
       if (Object.keys(patch).length === 0) continue;

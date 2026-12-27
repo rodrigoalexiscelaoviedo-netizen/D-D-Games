@@ -20,7 +20,6 @@ export const ASI_LEVELS = [4, 8, 12, 16, 19];
 /**
  * Conjuros conocidos por nivel de personaje (índice 0 = nivel 1), para los lanzadores que
  * aprenden conjuros en lugar de prepararlos.
- * Verificar contra el Manual del Jugador antes de publicar.
  */
 const KNOWN_SPELLS: Record<string, number[]> = {
   Hechicero: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 15],
@@ -45,7 +44,6 @@ export interface LevelGains {
 /**
  * Conjuros conocidos del Caballero místico por nivel de personaje (índice 0 = nivel 1).
  * Solo de Abjuración y Evocación (más dos de otra escuela, que la app no limita). Trucos no incluidos.
- * Verificar contra el Manual del Jugador antes de publicar.
  */
 const KNIGHT_KNOWN = [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13];
 

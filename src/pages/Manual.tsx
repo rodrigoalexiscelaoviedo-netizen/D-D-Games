@@ -133,14 +133,16 @@ export const Manual = () => (
           dependen del nivel del personaje y se recuperan con un descanso largo. Si tenés espacios más altos, algunos se pueden lanzar “con más fuerza”.</li>
         <li><strong>Ataque:</strong> tira ataque de conjuro y daño.</li>
         <li><strong>Curación:</strong> elegís a quién curar. Si estaba caído, se levanta. Algunos curan a todo el grupo.</li>
-        <li><strong>Narrado:</strong> el efecto lo narra el DM. Es el caso de conjuros que piden tirada de salvación.</li>
+        <li><strong>Salvación:</strong> el enemigo tira un d20 para resistir. Si falla, recibe todo el daño; si lo supera, la mitad o nada.</li>
+        <li><strong>Daño en área:</strong> alcanza a varios enemigos y cada uno tira su salvación. Regla de la casa: nunca daña a tus compañeros.</li>
+        <li><strong>Narrado:</strong> no tiene cálculo automático, así que el efecto lo cuenta quien dirige.</li>
       </ul>
     </section>
 
     <section id="descanso" className="manual-section">
       <h2>Descanso y vida</h2>
       <ul>
-        <li><strong>Descanso corto (una hora):</strong> cada personaje gasta dados de golpe para curarse.</li>
+        <li><strong>Descanso corto (una hora):</strong> cada personaje gasta dados de golpe para curarse. El Brujo recupera además sus espacios de conjuro.</li>
         <li><strong>Descanso largo (una noche):</strong> recupera toda la vida, todos los espacios de conjuro y la mitad de los dados de golpe.</li>
         <li><strong>Experiencia:</strong> al ganar un combate, el grupo reparte la XP del enemigo. Al llegar al umbral sube de nivel: gana vida y espacios de conjuro.</li>
       </ul>

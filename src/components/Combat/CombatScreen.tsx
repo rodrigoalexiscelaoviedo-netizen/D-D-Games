@@ -16,6 +16,7 @@ import { audioManager } from '../../lib/audio';
 import { SoundToggle } from '../UI/SoundToggle';
 import { useAuth } from '../../hooks/useAuth';
 import { SPELL_CATALOG, SLOT_CASTER_CLASSES, spellCombatProfile, scaledSpellProfile, canUpcast, isMassHeal, fitsInTurn, type CatalogSpell } from '../../lib/spell-catalog';
+import { SPELL_AREAS, spellHits, spellReach } from '../../lib/spell-area';
 import { attacksPerAction, superiorityDieFor, weaponSwing } from '../../lib/weapon-attack';
 import type { SpellEntry } from '../../lib/types';
 import { BOARD_H, BOARD_W, MELEE_REACH, MOVE_SPEED, chooseTarget, distance, occupiedAt, stepToward } from './board';
@@ -411,15 +412,25 @@ export const CombatScreen = () => {
       /\b(arco|ballesta)/i.test(String((inventoryMap[p.character_id] ?? []).find((it: any) => /\d+d\d+/i.test(String(it?.name ?? '')) && !/poci[oó]n/i.test(String(it?.name)))?.name ?? '')));
 
   // Qué hace falta para golpear cuerpo a cuerpo: ya está al lado, se acerca solo, o no llega este turno.
-  const reachFor = (target: any, ranged: boolean): 'ready' | 'approach' | 'far' => {
-    if (!current || ranged || distance(current, target) <= MELEE_REACH) return 'ready';
+  // `ranged`: true si llega a cualquier lado, o la cantidad de casillas a las que hay que estar.
+  const reachFor = (target: any, ranged: boolean | number): 'ready' | 'approach' | 'far' => {
+    const steps = typeof ranged === 'number' ? ranged : MELEE_REACH;
+    if (!current || ranged === true || distance(current, target) <= steps) return 'ready';
     if (hasMovedThisTurn) return 'far';
     const to = stepToward(current, target, participants);
-    return distance({ pos_x: to.x, pos_y: to.y }, target) <= MELEE_REACH ? 'approach' : 'far';
+    return distance({ pos_x: to.x, pos_y: to.y }, target) <= steps ? 'approach' : 'far';
+  };
+
+  /** Enemigos que alcanza el conjuro si se apunta a `target`, contando el paso para acercarse. */
+  const spellTargets = (spell: CatalogSpell, target: any): any[] => {
+    if (!current) return [target];
+    const step = reachFor(target, spellReach(spell)) === 'approach';
+    const from = step ? stepToward(current, target, participants) : { x: current.pos_x ?? 0, y: current.pos_y ?? 0 };
+    return spellHits(spell.slug, from, target, aliveEnemies);
   };
 
   // Se acerca si hace falta. Devuelve false (y avisa) si este turno no llega.
-  const closeIn = async (target: any, ranged: boolean): Promise<boolean> => {
+  const closeIn = async (target: any, ranged: boolean | number): Promise<boolean> => {
     const reach = reachFor(target, ranged);
     if (reach === 'far') {
       setPickingTarget(null); // cierra el selector para que vuelvan las acciones
@@ -621,9 +632,10 @@ export const CombatScreen = () => {
     const profile = scaledSpellProfile(spell, slot, levelMap[current.character_id] ?? 1);
     if ((profile.mode === 'attack' || profile.mode === 'save') && !target) return;
     setCloseError('');
-    if ((profile.mode === 'attack' || (profile.mode === 'heal' && target)) && profile.ranged === false) {
+    const reach = spellReach(spell);
+    if (target && profile.mode !== 'narrative' && reach !== true) {
       setBusy(true);
-      const ok = await closeIn(target, false);
+      const ok = await closeIn(target, reach);
       setBusy(false);
       if (!ok) return;
     }
@@ -671,26 +683,30 @@ export const CombatScreen = () => {
     }
 
     if (profile.mode === 'save' && target && profile.save) {
-      // Salvación: el objetivo tira d20 + su modificador contra la CD del lanzador (8 + bono de ataque).
-      // Si no hay bono de salvación guardado para el enemigo, se usa 0 (solo Destreza usa el modificador de la ficha).
+      // Salvación: cada objetivo tira d20 + su modificador contra la CD del lanzador (8 + bono de ataque).
+      // El daño se tira una sola vez para todos. Sin bono guardado para el enemigo se usa 0 (solo Destreza sale de la ficha).
       const dc = 8 + (current.attack_bonus ?? 2);
-      const saveMod = profile.save === 'dex' ? abilityMod(target.dexterity ?? 10) : 0;
-      const saveRoll = roll(20);
-      const saveTotal = saveRoll + saveMod;
-      const failed = saveTotal < dc;
-      let dmg = 0;
-      for (let i = 0; i < profile.count; i++) dmg += roll(profile.sides);
-      dmg = failed ? dmg : profile.half ? Math.floor(dmg / 2) : 0;
-      const outcome = targetOutcome(target, { hit: dmg > 0, damage: dmg, critical: false });
+      const plus = SPELL_AREAS[spell.slug]?.plus;
+      let full = 0;
+      for (let i = 0; i < profile.count; i++) full += roll(profile.sides);
+      for (let i = 0; i < (plus?.count ?? 0); i++) full += roll(plus!.sides);
       const abilityName: Record<string, string> = {
         str: 'Fuerza', dex: 'Destreza', con: 'Constitución', int: 'Inteligencia', wis: 'Sabiduría', cha: 'Carisma',
       };
-      const line =
-        `${castLine} sobre ${target.name}. Salvación de ${abilityName[profile.save]}: ${saveTotal} contra CD ${dc}, ` +
-        `${failed ? 'falla' : 'supera'}. ${dmg} de daño${dmg > 0 ? ` (${target.name}: ${outcome.hp}/${target.hp_max} PV)` : ''}.`;
-      if (dmg > 0) addAnimation('damage', dmg, window.innerWidth / 2, window.innerHeight / 2);
+      const parts: string[] = [];
+      let most = 0;
+      for (const foe of spellTargets(spell, target)) {
+        const total = roll(20) + (profile.save === 'dex' ? abilityMod(foe.dexterity ?? 10) : 0);
+        const failed = total < dc;
+        const dmg = failed ? full : profile.half ? Math.floor(full / 2) : 0;
+        const outcome = targetOutcome(foe, { hit: dmg > 0, damage: dmg, critical: false });
+        if (dmg > 0) await saveHit({ id: foe.id, hp: outcome.hp, status: outcome.status });
+        most = Math.max(most, dmg);
+        parts.push(`${foe.name} ${failed ? 'falla' : 'supera'} (${total}): ${dmg} de daño${outcome.hp <= 0 ? ' y cae' : dmg > 0 ? `, queda en ${outcome.hp}/${foe.hp_max} PV` : ''}.`);
+      }
+      if (most > 0) addAnimation('damage', most, window.innerWidth / 2, window.innerHeight / 2);
       else addAnimation('miss', undefined, window.innerWidth / 2, window.innerHeight / 2);
-      await commitTurn({ newLog: [...log, line], targetId: target.id, newTargetHp: outcome.hp, targetStatus: outcome.status });
+      await commitTurn({ newLog: [...log, `${castLine}. Salvación de ${abilityName[profile.save]} contra CD ${dc}. ${parts.join(' ')}`] });
       setBusy(false);
       return;
     }
@@ -1006,10 +1022,11 @@ export const CombatScreen = () => {
   const pickRanged = !current
     ? false
     : pickingTarget === 'spell'
-      ? (() => { const s = SPELL_CATALOG.find((x) => x.slug === pickedSpell); return !s || spellCombatProfile(s).ranged !== false; })()
+      ? (() => { const s = SPELL_CATALOG.find((x) => x.slug === pickedSpell); return s ? spellReach(s) : true; })()
       : pickingTarget === 'ability'
         ? !!getAbility(classMap[current.character_id]).ranged
         : shoots(current);
+  const areaSpell = pickingTarget === 'spell' ? SPELL_CATALOG.find((s) => s.slug === pickedSpell && SPELL_AREAS[s.slug]) : undefined;
   // Lo que se elige ahora: a quién curar o a quién atacar.
   const healing =
     (pickingTarget === 'ability' && getAbility(classMap[current?.character_id]).kind === 'heal') ||
@@ -1377,10 +1394,10 @@ export const CombatScreen = () => {
                         const mode = spellCombatProfile(s).mode;
                         const dice = (n: number) => {
                           const p = scaledSpellProfile(s, n, level);
-                          return p.mode === 'narrative' || !p.count ? '' : ` ${p.count}d${p.sides}`;
+                          return p.mode === 'narrative' || !p.count ? '' : ` ${p.count}d${p.sides}${SPELL_AREAS[s.slug]?.plus ? ` + ${SPELL_AREAS[s.slug].plus!.count}d${SPELL_AREAS[s.slug].plus!.sides}` : ''}`;
                         };
                         const effect =
-                          mode === 'attack' ? 'ataque' : mode === 'heal' ? 'cura' : mode === 'save' ? 'salvación' : 'narrado';
+                          mode === 'attack' ? 'ataque' : mode === 'heal' ? 'cura' : mode === 'save' ? (SPELL_AREAS[s.slug] ? 'daño en área' : 'salvación') : 'narrado';
                         return (
                           <li key={s.slug}>
                             <button className="cs-action" disabled={busy || noSlot || !fitsInTurn(s)} onClick={() => castSpell(s, slot)}>
@@ -1450,6 +1467,7 @@ export const CombatScreen = () => {
                   <span className="cs-action-sub">
                     {e.hp_current}/{e.hp_max} PV{healing ? (e.hp_current <= 0 ? ' · caído, se levanta' : '') : ` · CA ${effectiveAC(e)}`}
                     {reach === 'approach' ? (healing ? ' · te acercás y curás' : ' · te acercás y atacás') : reach === 'far' ? ' · este turno no llegás' : ''}
+                    {areaSpell && reach !== 'far' && spellTargets(areaSpell, e).length > 1 ? ` · alcanza a ${spellTargets(areaSpell, e).length} enemigos` : ''}
                   </span>
                 </button>
                 );
